@@ -170,6 +170,8 @@
     </select>
 
     <button class="btn" id="saveBtn" style="width:100%;margin-top:16px">저장</button>
+    <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">🔗 명단 포함 공유 링크</button>
+    <div class="hint">받은 사람이 링크를 열면 명단이 자동으로 들어가요. 명단은 링크 안에만 담기고 서버로 전송되지 않지만, 링크를 가진 사람은 명단을 볼 수 있으니 팀 안에서만 공유하세요.</div>
     <div class="hint" id="dataInfo" style="margin-top:12px"></div>
     <div class="hint">데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 30분마다 자동으로 모읍니다. 같은 기사가 여러 프로그램에 나가면 한 번만 셉니다.</div>
   </section>
@@ -444,6 +446,40 @@ if (typeof document !== 'undefined') (function(){
     status(`저장했습니다. 팀원 ${roster.members.length}명`);
   };
   $('#syncBtn').onclick = () => load();
+
+  /* ---- 명단 공유 링크: 주소 # 뒤에 명단을 담음 (서버로 전송 안 됨) ---- */
+  const b64enc = str => { const b = new TextEncoder().encode(str); let s = ''; b.forEach(c => s += String.fromCharCode(c));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const b64dec = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+    return new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))); };
+
+  $('#shareBtn').onclick = async () => {
+    const text = $('#roster').value.trim();
+    if (!text){ status('명단이 비어 있어요. 먼저 명단을 넣고 저장하세요.'); return; }
+    const url = location.origin + location.pathname + '#r=' + b64enc(text);
+    if (navigator.share){
+      try { await navigator.share({ title: '편집 배정 보드', text: '편집 배정 보드 (팀원 명단 포함)', url }); return; }
+      catch (e){ if (e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); status('공유 링크를 복사했어요. 팀 단톡방에 붙여넣으세요.'); }
+    catch (e){ prompt('아래 링크를 복사하세요', url); }
+  };
+
+  (function applySharedRoster(){
+    const m = location.hash.match(/^#r=([\w-]+)/);
+    if (!m) return;
+    history.replaceState(null, '', location.pathname);   // 주소창에서 명단 제거
+    let text;
+    try { text = b64dec(m[1]); } catch (e){ status('공유 링크의 명단을 읽지 못했어요.'); return; }
+    const cur = LS.get('roster', '');
+    if (cur.trim() === text.trim()) return;
+    const n = parseRoster(text).members.length;
+    if (cur.trim() && !confirm(`공유받은 명단(${n}명)으로 바꿀까요?\n지금 저장된 명단은 덮어씁니다.`)) return;
+    LS.set('roster', text);
+    $('#roster').value = text;
+    roster = parseRoster(text);
+    setTimeout(() => status(`공유받은 팀원 명단 ${n}명을 적용했어요.`), 1500);
+  })();
 
   async function load(){
     if (loading) return;
