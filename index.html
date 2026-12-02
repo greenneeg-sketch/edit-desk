@@ -170,7 +170,7 @@
  <div class="hwrap">
   <div class="top">
     <h1>편집 배정 보드</h1>
-    <button class="btn small ghost" id="syncBtn">새로고침</button>
+    <button class="btn small ghost" id="syncBtn" title="자동 수집된 최신 데이터를 다시 불러와요">다시 불러오기</button>
   </div>
   <div id="status">불러오는 중…</div>
   <nav>
@@ -295,7 +295,7 @@
     <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">🔗 내 설정 담은 공유 링크</button>
     <div class="hint">기본 명단·근무표는 주소만 열어도 적용돼요. 여기서 명단을 고쳤다면 이 링크로 고친 내용을 다른 사람에게 넘길 수 있어요.</div>
     <div class="hint" id="dataInfo" style="margin-top:12px"></div>
-    <div class="hint">직전 3개월까지 보관합니다. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 30분마다 자동으로 모읍니다. 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사는 <b>재편집</b>으로 따로 셉니다.</div>
+    <div class="hint">직전 3개월까지 보관합니다. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 15분마다 자동으로 모읍니다. "다시 불러오기"는 이미 모은 최신 데이터를 다시 받아오는 버튼이에요. 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사는 <b>재편집</b>으로 따로 셉니다.</div>
   </section>
 </main>
 
@@ -624,7 +624,17 @@ function startApp(DEF){
   let items = [], updated = 0, index = null, roster = parseRoster(cfg('roster'));
   let inferred = {}, sched = null, schedMsg = '';
   let period = 'd7', prog = '', field = '', order = LS.get('order', 'asc'), fitField = '', fitProg = '', loading = false;
-  const status = t => $('#status').textContent = t;
+  let dataStatusOn = false;
+  const status = t => { dataStatusOn = false; $('#status').textContent = t; };
+  // "마지막 수집 7분 전 (06:32) · 15분마다 자동 수집"
+  function showDataStatus(){
+    if (!updated) return;
+    const m = Math.max(0, Math.round((Date.now() - updated) / 60000));
+    const ago = m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간 ${m % 60}분 전`;
+    $('#status').textContent = `마지막 수집 ${ago} (${fmtDate(updated).slice(6)}) · 15분마다 자동 수집` + (schedMsg ? ' · ' + schedMsg : '');
+    dataStatusOn = true;
+  }
+  setInterval(() => { if (dataStatusOn) showDataStatus(); }, 60 * 1000);
 
   const fieldInfo = name => {
     if (Date.now() >= FIELD_SWITCH) return roster.info[name] && roster.info[name].field ? { field: roster.info[name].field, guess: false } : null;
@@ -761,11 +771,11 @@ function startApp(DEF){
       items = Object.values(j.articles || {}).sort((a, b) => b.t - a.t);
       updated = j.updated || 0;
       const age = Date.now() - updated;
-      $('#staleWarn').style.display = age > 3 * 3600e3 ? 'block' : 'none';
-      $('#staleWarn').textContent = `데이터가 ${Math.floor(age / 3600e3)}시간째 갱신되지 않았어요 (마지막 ${fmtDate(updated)}). SBS 홈페이지가 바뀌었거나 자동 수집이 멈춘 것 같아요. 담당자에게 알려주세요.`;
+      $('#staleWarn').style.display = age > 3600e3 ? 'block' : 'none';
+      $('#staleWarn').textContent = `자동 수집이 ${Math.floor(age / 60000)}분째 멈춰 있어요 (마지막 ${fmtDate(updated)}). SBS 홈페이지 구조가 바뀌었을 수 있으니 담당자에게 알려주세요.`;
       index = null;
       recompute(); renderAll();
-      status(`데이터 ${fmtDate(updated)} 기준 · 기사 ${items.length}건` + (schedMsg ? ' · ' + schedMsg : ''));
+      showDataStatus();
     } catch (e){
       status('⚠ 데이터를 불러오지 못했어요: ' + e.message);
     } finally { loading = false; $('#syncBtn').disabled = false; }
@@ -800,7 +810,7 @@ function startApp(DEF){
       schedMsg = `오늘 근무 ${working}명`;
       $('#sheetInfo').textContent = `${y}년 ${m}월 근무표를 읽었어요 · 오늘 근무 ${working}명 · 데스크·인제스트·팀장 ${Object.keys(s.roles).length}명 제외`;
       renderAll();
-      status(`데이터 ${fmtDate(updated)} 기준 · 기사 ${items.length}건 · ${schedMsg}`);
+      showDataStatus();
     } catch (e){
       sched = null; schedMsg = '';
       $('#sheetInfo').textContent = '⚠ 근무표를 읽지 못했어요: ' + e.message + ' (시트가 링크 공유로 열려 있는지 확인하세요)';

@@ -1,7 +1,7 @@
 name: 편집 크레딧 수집
 
 # GitHub 예약(schedule)이 이 저장소에서 잘 돌지 않아서,
-# 수집이 끝나면 nap분 쉬었다가 스스로 다음 실행을 요청하는 사슬 방식으로 30분마다 돈다.
+# 수집이 끝나면 nap분 쉬었다가 스스로 다음 실행을 요청하는 사슬 방식으로 약 15분마다 돈다.
 # schedule은 사슬이 끊겼을 때 다시 잇는 예비.
 on:
   schedule:
@@ -13,7 +13,7 @@ on:
         default: '2'
       nap:
         description: '다음 실행까지 쉴 시간(분). 0이면 사슬을 잇지 않음'
-        default: '28'
+        default: '13'
 
 permissions:
   contents: write
@@ -49,13 +49,14 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-          NAP: ${{ github.event.inputs.nap || '28' }}
+          NAP: ${{ github.event.inputs.nap || '13' }}
         run: |
           if [ "$NAP" = "0" ]; then echo "사슬 잇지 않음"; exit 0; fi
+          if [ "$NAP" -gt 13 ]; then NAP=13; fi   # 예전 사슬이 넘긴 값도 15분 주기로 맞춤
           sleep $(( NAP * 60 ))
           # 이미 대기 중이거나 도는 다른 실행이 있으면 사슬이 둘이 되지 않도록 건너뜀
           others=$(gh run list --workflow collect.yml --limit 20 --json databaseId,status \
             --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"in_progress\" or .status==\"pending\" or .status==\"waiting\")] | length")
           if [ "$others" != "0" ]; then echo "다른 실행이 있어 건너뜀 ($others)"; exit 0; fi
-          gh workflow run collect.yml --ref main -f days=2 -f nap=28
+          gh workflow run collect.yml --ref main -f days=2 -f nap=13
           echo "다음 실행 요청함"
