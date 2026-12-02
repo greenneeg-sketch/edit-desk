@@ -117,6 +117,23 @@
   .warnbox{background:rgba(233,178,74,.1);border:1px solid rgba(233,178,74,.35);color:#F2D08E;border-radius:var(--r-m);
     padding:10px 12px;font-size:14px;margin-bottom:10px;line-height:1.55}
 
+  .hwrap{max-width:760px;margin:0 auto}
+  .fit-empty{display:none}
+  @media (min-width:1024px){
+    .hwrap,main{max-width:1180px}
+    header{padding-left:32px;padding-right:32px}
+    main{padding:20px 32px 72px}
+    nav{max-width:560px}
+    .seg{margin:0 0 10px;padding:0;flex-wrap:wrap;overflow:visible}
+    #tab-stats{max-width:none}
+    #tab-stats .track{grid-template-columns:200px 1fr 90px;grid-template-areas:"who lane count" "detail detail detail";align-items:center}
+    #tab-stats .count{text-align:right}
+    #tab-fit.on{display:grid;grid-template-columns:400px 1fr;gap:32px;align-items:start}
+    .fit-side{position:sticky;top:132px}
+    #fitResult{margin-top:16px!important}
+    .fit-empty{display:block;border:1px dashed var(--line-2);border-radius:var(--r-l);padding:64px 24px}
+    #tab-miss,#tab-set{max-width:760px}
+  }
   body.locked header, body.locked main{display:none}
   #lock{position:fixed;inset:0;align-items:center;justify-content:center;padding:24px}
   .lockbox{width:100%;max-width:340px}
@@ -137,6 +154,7 @@
   </div>
 </div>
 <header>
+ <div class="hwrap">
   <div class="top">
     <h1>편집 배정 보드</h1>
     <button class="btn small ghost" id="syncBtn">새로고침</button>
@@ -148,6 +166,7 @@
     <button data-tab="miss">미인식</button>
     <button data-tab="set">설정</button>
   </nav>
+ </div>
 </header>
 
 <main>
@@ -189,9 +208,10 @@
 
   <!-- 배정 추천 -->
   <section id="tab-fit">
+   <div class="fit-side">
     <div style="display:flex;align-items:flex-end;gap:6px;margin:12px 0 6px">
       <label for="article" style="margin:0;flex:1">기사 붙여넣기</label>
-      <button class="btn small" id="pasteBtn">📋 붙여넣기</button>
+      <button class="btn small" id="pasteBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:5px"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>붙여넣기</button>
       <button class="btn small ghost" id="clearArticle">지우기</button>
     </div>
     <textarea id="article" placeholder="새 아이템 기사 내용을 붙여넣으세요. 제목만 넣어도 됩니다."></textarea>
@@ -215,7 +235,8 @@
     </div>
     <button class="btn" id="fitBtn" style="width:100%">적합도 보기</button>
     <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>. 프로그램을 고르면 그 시간대 근무조만 추천하고, 휴무·데스크·인제스트는 빠집니다.</div>
-    <div id="fitResult" style="margin-top:12px"></div>
+   </div>
+    <div id="fitResult" style="margin-top:12px"><div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div></div>
   </section>
 
   <!-- 미인식 -->
@@ -825,7 +846,7 @@ function startApp(DEF){
   function renderFit(){
     const text = $('#article').value.trim();
     const box = $('#fitResult');
-    if (!text){ box.innerHTML = ''; return; }
+    if (!text){ box.innerHTML = '<div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div>'; return; }
     if (items.length && !index){ const from = Date.now() - (+LS.get('days', '60')) * DAY; index = buildIndex(items.filter(v => v.t >= from)); }
     const R = recommend(items.length ? index : null, text, roster, fitField, fieldOf);
     const now = Date.now();
@@ -884,7 +905,7 @@ function startApp(DEF){
     bindRows(box);
   }
   $('#fitBtn').onclick = renderFit;
-  $('#clearArticle').onclick = () => { $('#article').value = ''; $('#fitResult').innerHTML = ''; $('#article').focus(); };
+  $('#clearArticle').onclick = () => { $('#article').value = ''; $('#fitResult').innerHTML = '<div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div>'; $('#article').focus(); };
   $('#pasteBtn').onclick = async () => {
     try {
       const text = await navigator.clipboard.readText();
