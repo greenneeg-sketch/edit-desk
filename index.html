@@ -461,10 +461,12 @@ function parseSchedule(rows, year, month){
   // 병합 칸은 첫 칸에만 글자가 있으므로 오른쪽으로 이어 붙임
   const colShift = []; let cur = null;
   rows[hdr].forEach((c, j) => { const s = shiftOfLabel(c); if (c.trim()) cur = s; colShift[j] = cur; });
-  const dayCol = rows[hdr].findIndex(c => c.replace(/\s/g, '') === '일');
-  const dowCol = rows[hdr].findIndex(c => /^요/.test(c.replace(/\s/g, '')));
-  const groupCol = rows[hdr].findIndex(c => c.replace(/\s/g, '') === '조');
-  if (dayCol < 0 || dowCol < 0) throw new Error('날짜 칸을 찾지 못했어요');
+  // 요일 칸은 데이터로 찾음 (구글 CSV는 숫자 칸의 제목 글자를 지우기도 함). 날짜는 그 바로 왼쪽.
+  const dowHits = {};
+  for (let i = hdr + 1; i < rows.length; i++) rows[i].forEach((c, j) => { if (/^[월화수목금토일]$/.test((c || '').trim())) dowHits[j] = (dowHits[j] || 0) + 1; });
+  const dowCol = +(Object.entries(dowHits).sort((a, b) => b[1] - a[1])[0] || [-1])[0];
+  const dayCol = dowCol - 1, groupCol = -1;
+  if (dowCol < 1) throw new Error('날짜 칸을 찾지 못했어요');
   const days = {}, desks = {}; let prev = 0, mo = month, yr = year;
   for (let i = hdr + 1; i < rows.length; i++){
     const r = rows[i], d = parseInt(r[dayCol], 10);
