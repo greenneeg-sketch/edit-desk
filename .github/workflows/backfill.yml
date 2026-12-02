@@ -1,0 +1,53 @@
+name: 지난 달 크레딧 거슬러 모으기
+
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: '모을 달 (JSON 배열)'
+        default: '["2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08"]'
+
+permissions:
+  contents: write
+
+jobs:
+  month:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      max-parallel: 3          # SBS 홈페이지 부담을 줄이려고 동시에 3달까지만
+      fail-fast: false
+      matrix:
+        month: ${{ fromJSON(github.event.inputs.months) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/backfill.mjs ${{ matrix.month }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ matrix.month }}
+          path: data/archive/${{ matrix.month }}.json
+
+  save:
+    needs: month
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: archive-*
+          path: /tmp/archive
+          merge-multiple: true
+      - name: 보관 파일 저장
+        run: |
+          mkdir -p data/archive
+          cp /tmp/archive/*.json data/archive/ || true
+          ls -la data/archive
+          git config user.name "edit-desk-bot"
+          git config user.email "edit-desk-bot@users.noreply.github.com"
+          git add data/archive
+          git commit -m "지난 달 크레딧 보관 파일 추가" || exit 0
+          for i in 1 2 3; do git pull --rebase -X theirs origin main && git push && break; sleep 10; done

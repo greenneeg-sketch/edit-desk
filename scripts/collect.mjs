@@ -77,17 +77,17 @@ async function programList(code, ymd){
   return items;
 }
 
-// D리포트 목록 (페이지 단위, 최신순)
-async function dReportList(sinceMs){
+// D리포트 목록 (페이지 단위, 최신순). [sinceMs, untilMs) 구간만
+async function dReportList(sinceMs, untilMs = Infinity, maxPages = 60){
   const out = [];
-  for (let page = 1; page <= 60; page++){
+  for (let page = 1; page <= maxPages; page++){
     const html = await get(`/news/newsPlusList.do?themeId=${D_THEME}&pageIdx=${page}`);
     const re = /<a class="news" href="\/news\/endPage\.do\?news_id=(N\d+)"[\s\S]*?<span class="date">\s*(\d{4})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2})/g;
     let m, oldest = Infinity, n = 0;
     while ((m = re.exec(html))){
       const t = Date.UTC(+m[2], +m[3] - 1, +m[4], +m[5], +m[6]) - KST;
       oldest = Math.min(oldest, t); n++;
-      if (t >= sinceMs) out.push({ id: m[1] });
+      if (t >= sinceMs && t < untilMs) out.push({ id: m[1] });
     }
     if (!n || oldest < sinceMs) break;
   }
@@ -148,6 +148,25 @@ function markReEdits(list){
   }
 }
 
+// 보관용으로 줄인 기사 (본문 제외)
+const compact = a => ({ id: a.id, t: a.t, title: a.title, cate: a.cate, progs: a.progs, editors: a.editors, ...(a.re ? { re: 1 } : {}) });
+const monthOf = t => new Date(t + KST).toISOString().slice(0, 7);
+async function saveArchive(articles){
+  const dir = new URL('../data/archive/', import.meta.url);
+  await fs.mkdir(dir, { recursive: true });
+  const byMonth = {};
+  for (const a of articles) (byMonth[monthOf(a.t)] = byMonth[monthOf(a.t)] || []).push(a);
+  for (const [m, list] of Object.entries(byMonth)){
+    const f = new URL(`${m}.json`, dir);
+    let cur = {};
+    try { cur = JSON.parse(await fs.readFile(f, 'utf8')).articles || {}; } catch {}
+    for (const a of list) cur[a.id] = compact(a);
+    const sorted = Object.values(cur).sort((x, y) => x.t - y.t);
+    await fs.writeFile(f, JSON.stringify({ month: m, articles: Object.fromEntries(sorted.map(a => [a.id, a])) }));
+  }
+  console.log('보관 파일로 이동', articles.length, Object.keys(byMonth).join(','));
+}
+
 async function main(){
   let db = {};
   try { db = JSON.parse(await fs.readFile(FILE, 'utf8')).articles || {}; } catch {}
@@ -193,16 +212,18 @@ async function main(){
     } catch (e){ console.warn('기사 실패', id, e.message); }
   }
 
-  // 3) 오래된 기사 정리
-  for (const id in db) if (now - db[id].t > KEEP_DAYS * DAY) delete db[id];
-  const list = Object.values(db).sort((a, b) => b.t - a.t);
+  // 3) 재편집 판별: 36시간 안에 다른 프로그램으로 먼저 나간 기사와 내용이 거의 같으면 재편집
+  markReEdits(Object.values(db));
 
-  // 4) 재편집 판별: 36시간 안에 다른 프로그램으로 먼저 나간 기사와 내용이 거의 같으면 재편집
-  markReEdits(list);
+  // 4) 3개월 지난 기사는 지우지 않고 월별 보관 파일로 옮김 (연간 통계용)
+  const old = Object.values(db).filter(a => now - a.t > KEEP_DAYS * DAY);
+  if (old.length){ await saveArchive(old); old.forEach(a => delete db[a.id]); }
+  const list = Object.values(db).sort((a, b) => b.t - a.t);
   await fs.mkdir(new URL('../data/', import.meta.url), { recursive: true });
   await fs.writeFile(FILE, JSON.stringify({ updated: now, articles: Object.fromEntries(list.map(a => [a.id, a])) }));
   const noCredit = list.filter(a => !a.editors.length).length;
   console.log(`목록 ${found.size}건 · 새 기사 ${added} · 기사 열람 ${fetched} · 요청 ${requests}회 · 저장 ${list.length}건 (크레딧 없음 ${noCredit})`);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+export { get, programList, dReportList, article, markReEdits, compact, monthOf, PROGRAMS, KST, DAY, kstDate };
+if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.error(e); process.exit(1); });
