@@ -223,7 +223,7 @@ const ISSUE_END = FIELD_SWITCH;                                  // 이슈편집
 const SB_URL = 'https://dhdmynqrbtiqbvmrvflz.supabase.co';
 const SB_KEY = 'sb_publishable_ioOTpxXCCmi9dN83WMlKJw_8kjCJ8_t';
 const PROG_SHORT = { '모닝와이드': '모닝', '오뉴스': '오뉴스', '8뉴스': '8뉴스', '나이트라인': '나이트', 'D리포트': 'D' };
-const SHIFT_LABEL = { '일근': '일근 09', '일근11': '일근 11', '이슈': '이슈편집', '오출': '오출 14', '야근': '야근', '휴무': '휴무', '교육': '교육·파견', '데스크': '데스크' };
+const SHIFT_LABEL = { '일근': '일근 09', '일근11': '일근 11', '이슈': '이슈편집', '오출': '오출 14', '야근': '야근', '휴무': '휴무', '야퇴': '야퇴', '교육': '교육·파견', '데스크': '데스크' };
 const WORKING = ['일근', '일근11', '이슈', '오출', '야근'];
 
 function kstDayStart(ms){ return Math.floor((ms + KST) / DAY) * DAY - KST; }
@@ -572,7 +572,14 @@ if (typeof document !== 'undefined') (function(){
   };
   const fieldOf = name => { const f = fieldInfo(name); return f ? f.field : null; };
   const todayKey = () => ymd(Date.now());
-  const shiftOf = name => sched && sched.days[todayKey()] ? sched.days[todayKey()][name] || null : undefined;
+  // 오늘 근무조. 오늘 칸에 없고 어제 야근이었으면 '야퇴'
+  const shiftOf = name => {
+    if (!sched || !sched.days[todayKey()]) return undefined;
+    const t = sched.days[todayKey()][name];
+    if (t) return t;
+    const y = sched.days[ymd(Date.now() - DAY)];
+    return y && y[name] === '야근' ? '야퇴' : null;
+  };
   const roleOf = name => {
     if (!sched) return null;
     if (sched.roles[name]) return sched.roles[name];
@@ -769,6 +776,10 @@ if (typeof document !== 'undefined') (function(){
       const d = new Date(Date.now() + KST), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
       const s = await fetchMonth(id, y, m);
       if (!s) throw new Error(`${y}년 ${m}월 탭을 찾지 못했어요`);
+      if (d.getUTCDate() === 1){   // 어제(지난달 말일) 야근자를 알기 위해 지난달도 읽음
+        const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
+        try { const p = await fetchMonth(id, py, pm); if (p){ s.days = { ...p.days, ...s.days }; s.desks = { ...p.desks, ...s.desks }; } } catch (e){}
+      }
       sched = s;
       const today = s.days[todayKey()] || {};
       const working = Object.values(today).filter(x => WORKING.includes(x)).length;
@@ -857,14 +868,13 @@ if (typeof document !== 'undefined') (function(){
     const ok = eligibleShifts(fitProg, now);
     let rows = R.rows, groups;
     if (sched){
-      const today = sched.days[todayKey()] || {};
       rows = rows.filter(r => !roleOf(r.name));
-      const elig = rows.filter(r => ok.includes(today[r.name]));
-      const other = rows.filter(r => !ok.includes(today[r.name]) && WORKING.includes(today[r.name]));
+      const elig = rows.filter(r => ok.includes(shiftOf(r.name)));
+      const other = rows.filter(r => !ok.includes(shiftOf(r.name)) && WORKING.includes(shiftOf(r.name)));
       const off = rows.length - elig.length - other.length;
       groups = [[fitProg ? `${fitProg} 담당 근무조 (${ok.map(s => SHIFT_LABEL[s]).join('·')})` : '오늘 근무자', elig, false],
                 [other.length ? '다른 근무조' : '', other, true]];
-      html += `<div class="hint" style="margin:-4px 2px 8px">휴무·교육 ${off}명, 데스크·인제스트·팀장은 제외했어요.</div>`;
+      html += `<div class="hint" style="margin:-4px 2px 8px">휴무·야퇴·교육 ${off}명, 데스크·인제스트·팀장은 제외했어요.</div>`;
     } else groups = [['', rows.slice(0, 15), false]];
     const pool = groups[0][1];
     const load7 = name => (recent.get(name) || 0) + pendingCount(name);   // 아직 방송 전인 배정도 일로 침
