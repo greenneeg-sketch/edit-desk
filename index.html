@@ -7,7 +7,7 @@
 <style>
   :root{
     --bg:#0f1218; --card:#181d26; --line:#2a3140; --text:#e8ecf3; --sub:#8f9bb0;
-    --accent:#3d8bfd; --accent2:#22c39a; --warn:#f0a030; --bad:#e5534b;
+    --accent:#3d8bfd; --accent2:#22c39a; --warn:#f0a030;
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);
@@ -25,7 +25,8 @@
   main{padding:14px;max-width:760px;margin:0 auto;padding-bottom:60px}
   section{display:none} section.on{display:block}
   .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;
-    padding:3px;margin-bottom:10px;overflow-x:auto}
+    padding:3px;margin-bottom:10px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .seg{scrollbar-width:none} .seg::-webkit-scrollbar{display:none}
   .seg button{flex:1;white-space:nowrap;background:none;border:0;color:var(--sub);
     padding:8px 10px;border-radius:7px;font-size:13px;cursor:pointer}
   .seg button.on{background:var(--accent);color:#fff;font-weight:600}
@@ -42,14 +43,13 @@
   .name{width:64px;white-space:nowrap;font-weight:600;flex-shrink:0}
   .barwrap{flex:1;height:10px;background:#232a37;border-radius:6px;overflow:hidden}
   .bar{height:100%;background:var(--accent);border-radius:6px}
-  .bar.zero{background:none}
   .num{width:44px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   .tag{display:inline-block;white-space:nowrap;font-size:11px;padding:2px 6px;border-radius:6px;background:#1f3b2f;color:var(--accent2);margin-left:6px;font-weight:500}
   .tag.f{background:none;border:1px solid currentColor;margin-left:4px}
   .tag.g{background:#232a37;color:var(--sub);margin-left:4px}
+  .tag.p{background:#232a37;color:#b9c3d6;margin:0 4px 0 0}
   .fieldbox{font-size:14px;margin-bottom:10px;line-height:1.5}
   .fieldbox b{font-size:16px}
-  .tag.d{background:#3a2c14;color:var(--warn)}
   .detail{display:none;margin:8px 0 2px 0;font-size:13px}
   .row.open .detail{display:block}
   .item{display:flex;gap:8px;padding:5px 0;color:var(--text);text-decoration:none;line-height:1.4}
@@ -67,8 +67,6 @@
   .meta b{color:var(--text);font-weight:600}
   .empty{color:var(--sub);text-align:center;padding:30px 10px;font-size:14px;line-height:1.6}
   .warnbox{background:#2c2312;border:1px solid #5a4316;color:#f3d39a;border-radius:10px;padding:10px;font-size:13px;margin-bottom:10px;line-height:1.5}
-  .progress{height:3px;background:var(--accent);width:0;transition:width .2s}
-  a{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -77,14 +75,13 @@
     <h1>편집 배정 보드</h1>
     <button class="btn small ghost" id="syncBtn">새로고침</button>
   </div>
-  <div id="status"></div>
+  <div id="status">불러오는 중…</div>
   <nav>
     <button data-tab="stats" class="on">현황</button>
     <button data-tab="fit">배정 추천</button>
     <button data-tab="miss">미인식</button>
     <button data-tab="set">설정</button>
   </nav>
-  <div class="progress" id="prog"></div>
 </header>
 
 <main>
@@ -96,13 +93,16 @@
       <button data-p="d7" class="on">최근 7일</button>
       <button data-p="month">이번 달</button>
     </div>
-    <div class="seg" id="typeSeg">
-      <button data-t="all" class="on">전체</button>
-      <button data-t="main">메인</button>
-      <button data-t="d">D리포트</button>
+    <div class="seg" id="progSeg">
+      <button data-g="" class="on">전체</button>
+      <button data-g="모닝와이드">모닝와이드</button>
+      <button data-g="오뉴스">오뉴스</button>
+      <button data-g="8뉴스">8뉴스</button>
+      <button data-g="나이트라인">나이트라인</button>
+      <button data-g="D리포트">D리포트</button>
     </div>
     <div class="seg" id="fieldSeg">
-      <button data-f="" class="on">전체</button>
+      <button data-f="" class="on">전체 인원</button>
       <button data-f="정치">대통령실·국회</button>
       <button data-f="국제">국제·안보</button>
       <button data-f="경제">경제·문화</button>
@@ -126,13 +126,8 @@
       <button data-f="사회">사회</button>
       <button data-f="스포츠">스포츠</button>
     </div>
-    <div class="seg" id="fitTypeSeg">
-      <button data-t="all" class="on">전체 경험 기준</button>
-      <button data-t="main">메인만</button>
-      <button data-t="d">D리포트만</button>
-    </div>
     <button class="btn" id="fitBtn" style="width:100%">적합도 보기</button>
-    <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>. 분야는 기사 키워드로 자동 판별하고, 틀리면 위에서 직접 고르세요. 경험은 최근 편집한 기사들과 내용이 얼마나 비슷한지로, 실력 점수가 아닙니다.</div>
+    <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>. 분야는 기사 키워드와, 비슷한 과거 기사들의 홈페이지 분야로 판별해요. 틀리면 위에서 직접 고르세요. 경험은 실력 점수가 아니라 최근 비슷한 기사를 편집했는지입니다.</div>
     <div id="fitResult" style="margin-top:12px"></div>
   </section>
 
@@ -145,46 +140,36 @@
       <div id="unknownNames" style="margin-top:8px"></div>
     </div>
     <div class="card">
-      <div style="font-weight:600;margin-bottom:6px">영상편집 표기를 못 찾은 영상</div>
-      <div id="missList"></div>
+      <div style="font-weight:600;margin-bottom:6px">영상편집 크레딧이 없는 기사</div>
+      <div class="hint" style="margin-top:0">앵커 단신·연예 소식처럼 홈페이지에 크레딧이 안 붙는 기사들이에요. 집계에서 빠집니다.</div>
+      <div id="missList" style="margin-top:8px"></div>
     </div>
   </section>
 
   <!-- 설정 -->
   <section id="tab-set">
-    <label for="apiKey">YouTube API 키</label>
-    <input id="apiKey" type="password" autocomplete="off" placeholder="AIza...">
-    <div class="hint">이 브라우저에만 저장되고 파일에는 들어가지 않습니다.</div>
+    <label for="roster">팀원 명단</label>
+    <textarea id="roster" style="min-height:260px" placeholder="이름, 조, 분야&#10;홍길동, 1조, 사회&#10;..."></textarea>
+    <div class="hint">명단은 이 브라우저에만 저장되고 공개 페이지에는 올라가지 않아요. 형식은 <b>이름, 조, 분야</b>이고 분야는 정치·국제·경제·사회·스포츠 중 하나. 표기가 여러 가지인 사람은 <b>이름, 조, 분야 = 별칭1, 별칭2</b>. 비워두면 크레딧에 나온 모든 이름을 집계합니다.</div>
 
-    <label for="videoUrl">채널 확인용 영상 주소</label>
-    <input id="videoUrl" placeholder="https://youtu.be/...">
-    <div class="hint">SBS 뉴스 채널 영상 아무거나 하나. 이 영상으로 채널을 찾아냅니다.</div>
-
-    <label for="days">불러올 기간</label>
+    <label for="days">배정 추천 비교 기간</label>
     <select id="days">
       <option value="30">최근 30일</option>
       <option value="60" selected>최근 60일</option>
-      <option value="90">최근 90일</option>
-      <option value="180">최근 180일</option>
     </select>
-    <div class="hint">배정 추천의 비교 대상도 이 기간입니다. 길수록 정확하지만 처음 불러올 때 오래 걸려요.</div>
 
-    <label for="roster">팀원 명단</label>
-    <textarea id="roster" style="min-height:260px" placeholder="이름, 조, 분야&#10;홍길동, 1조, 사회&#10;..."></textarea>
-    <div class="hint">명단은 이 브라우저에만 저장되고 공개 페이지에는 올라가지 않아요. 형식은 <b>이름, 조, 분야</b>이고 분야는 정치·국제·경제·사회·스포츠 중 하나. 표기가 여러 가지인 사람은 <b>이름, 조, 분야 = 별칭1, 별칭2</b>. 인사이동이 있으면 여기만 고치면 됩니다.</div>
-
-    <div style="display:flex;gap:8px;margin-top:16px">
-      <button class="btn" id="saveBtn" style="flex:1">저장</button>
-      <button class="btn ghost" id="clearBtn">저장된 영상 지우기</button>
-    </div>
-    <div class="hint" id="cacheInfo" style="margin-top:12px"></div>
+    <button class="btn" id="saveBtn" style="width:100%;margin-top:16px">저장</button>
+    <div class="hint" id="dataInfo" style="margin-top:12px"></div>
+    <div class="hint">데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 30분마다 자동으로 모읍니다. 같은 기사가 여러 프로그램에 나가면 한 번만 셉니다.</div>
   </section>
 </main>
 
 <script>
-/* ================= 순수 로직 (테스트 가능) ================= */
+/* ================= 순수 로직 ================= */
 const KST = 9 * 3600 * 1000;
 const DAY = 86400 * 1000;
+const PROGRAMS = ['모닝와이드', '오뉴스', '8뉴스', '나이트라인', 'D리포트'];
+const PROG_SHORT = { '모닝와이드': '모닝', '오뉴스': '오뉴스', '8뉴스': '8뉴스', '나이트라인': '나이트', 'D리포트': 'D' };
 
 function kstDayStart(ms){ return Math.floor((ms + KST) / DAY) * DAY - KST; }
 
@@ -193,8 +178,8 @@ function periodStart(p, now){
   if (p === 'today') return today;
   if (p === 'd7') return today - 6 * DAY;
   if (p === 'week'){
-    const dow = new Date(today + KST).getUTCDay(); // 0=일
-    return today - ((dow + 6) % 7) * DAY;           // 월요일 시작
+    const dow = new Date(today + KST).getUTCDay();
+    return today - ((dow + 6) % 7) * DAY;
   }
   if (p === 'month'){
     const d = new Date(now + KST);
@@ -210,58 +195,21 @@ function fmtDate(ms){
   return `${p(d.getUTCMonth()+1)}.${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
-// 설명란에서 영상편집 이름 추출
-function parseEditors(desc){
-  if (!desc) return [];
-  const out = [];
-  const re = /(?:영상\s*)?편\s*집\s*[:：]\s*([^,，)\]\n|]+)/g;
-  let m;
-  while ((m = re.exec(desc))){
-    // 바로 앞이 다른 직무(예: 구성편집)면 건너뜀
-    const before = desc.slice(Math.max(0, m.index - 2), m.index);
-    if (/구성|자막/.test(before)) continue;
-    // "편집 : 홍길동 / 구성 : 누구" 처럼 다음 직무가 이어지면 거기서 자름
-    const chunk = m[1].split(/[\/\s]*[가-힣A-Za-z]+\s*[:：]/)[0].replace(/(기자|PD|감독)/g, ' ');
-    for (const part of chunk.split(/[·ㆍ・\/、&+]|및/)){
-      // "홍 길"처럼 한 글자씩 띄어 쓴 이름은 붙이고, "홍길동 김철수"는 나눔
-      const words = part.split(/\s+/).map(w => w.replace(/[^가-힣A-Za-z]/g, '')).filter(Boolean);
-      const names = words.every(w => w.length === 1) ? [words.join('')] : words;
-      for (const n of names) if (n.length >= 2 && n.length <= 6 && !out.includes(n)) out.push(n);
-    }
-  }
-  return out;
-}
-
-function isDReport(title, desc){
-  return /D\s*리포트/i.test(title || '') || /#D리포트/i.test(desc || '');
-}
-
-// 유사도 비교용 본문 정리
-function cleanBody(desc){
-  return (desc || '').split('\n').filter(l => {
-    const s = l.trim();
-    if (!s) return false;
-    if (s.startsWith('#') || s.startsWith('▶') || s.startsWith('☞') || s.startsWith('※')) return false;
-    if (/https?:\/\//.test(s)) return false;
-    if (/copyright|무단\s*전재/i.test(s)) return false;
-    if (/영상\s*취재|영상\s*편집|디자인\s*[:：]/.test(s) && s.length < 120) return false;
-    return true;
-  }).join('\n').slice(0, 900);
-}
-
-/* ---- 담당 분야 (2026.11.16 분야별 편집·상용 담당 기준) ---- */
+/* ---- 담당 분야 ---- */
 const FIELDS = {
   '정치': { label: '대통령실·국회', color: '#2f86d6', kw: ['대통령실','대통령','용산','국회','여야','의원','국회의원','민주당','국민의힘','정당','원내대표','당대표','외교','외교부','장관','총리','국무회의','행정','정부','지자체','도지사','시장','구청장','선거','국정','비서실장','대변인','법안','탄핵','개헌','예산안','본회의','국정감사','청문회'] },
-  '국제': { label: '국제·안보', color: '#7a3fc0', kw: ['합참','합동참모본부','육군','해군','공군','국방','국방부','군사','북한','미사일','김정은','특파원','미국','중국','일본','러시아','우크라이나','중남미','아시아','유럽','중동','아프리카','트럼프','백악관','전쟁','이스라엘','가자','이란','유엔','나토','정상회담','관세'] },
-  '경제': { label: '경제·문화', color: '#d98a1c', kw: ['금융','증권','주식','코스피','코스닥','환율','금리','은행','산업','부동산','집값','아파트값','분양','기업','삼성','현대차','반도체','수출','매출','물가','소비','공연','전시','예술','영화','드라마','종교','날씨','기온','폭염','한파','폭설','태풍','장마','의료','병원','의사','의대','과학','백화점','관광객','유통'] },
-  '사회': { label: '사회', color: '#6c9a1e', kw: ['교육','학교','학생','교사','수능','노동','노조','파업','언론','사건','사고','화재','불이','소방','환경','복지','교통','법원','재판','판결','검찰','경찰','수사','구속','체포','피의자','혐의','숨져','숨진','사망','부상','범죄','실종','추락','충돌','붕괴','대피'] },
+  '국제': { label: '국제·안보', color: '#7a3fc0', kw: ['합참','합동참모본부','육군','해군','공군','국방','국방부','군사','북한','미사일','김정은','특파원','미국','중국','일본','러시아','우크라이나','중남미','아시아','유럽','중동','아프리카','트럼프','백악관','시진핑','전쟁','이스라엘','가자','이란','유엔','나토','정상회담','관세'] },
+  '경제': { label: '경제·문화', color: '#d98a1c', kw: ['금융','증권','주식','코스피','코스닥','환율','금리','은행','산업','부동산','집값','아파트값','분양','기업','삼성','현대차','반도체','수출','매출','물가','소비','공연','전시','예술','영화','드라마','종교','날씨','기온','폭염','한파','폭설','태풍','장마','의료','병원','의사','의대','과학','백화점','관광객','유통','요금제'] },
+  '사회': { label: '사회', color: '#6c9a1e', kw: ['교육','학교','학생','교사','수능','노동','노조','파업','언론','사건','사고','화재','불이','소방','환경','복지','교통','법원','재판','판결','검찰','경찰','수사','구속','체포','피의자','혐의','숨져','숨진','사망','부상','범죄','실종','추락','충돌','붕괴','대피','흉기'] },
   '스포츠': { label: '스포츠', color: '#2a6b2a', kw: ['축구','야구','농구','배구','골프','손흥민','리그','월드컵','올림픽','아시안게임','선수','국가대표','대표팀','프로야구','KBO','메달','우승','감독','경기','득점','홈런'] }
 };
 const FIELD_KEYS = Object.keys(FIELDS);
+// 홈페이지 분야 → 편집팀 담당 분야
+const CATE_FIELD = { '정치': '정치', '국제': '국제', '북한': '국제', '경제': '경제', '문화': '경제', '연예': '경제',
+  '생활·문화': '경제', '과학': '경제', 'IT·과학': '경제', '사회': '사회', '스포츠': '스포츠' };
+function cateField(c){ return CATE_FIELD[c] || null; }
 
-const DEFAULT_ROSTER = '';  // 명단은 공개 파일에 넣지 않음 — 설정에서 붙여넣기
-
-// 명단 파싱: "이름, 조, 분야 = 별칭1, 별칭2"   (# 으로 시작하면 주석)
+// 명단: "이름, 조, 분야 = 별칭1, 별칭2"  (# 주석)
 function parseRoster(text){
   const members = [], alias = {}, info = {};
   for (const line of (text || '').split('\n')){
@@ -279,7 +227,29 @@ function parseRoster(text){
   return { members, alias, info };
 }
 
-// 기사 분야 판별: 키워드 등장 횟수 → 분야별 비율
+function canon(name, roster){
+  if (!roster.members.length) return name;
+  return roster.alias[name] || null;
+}
+
+function inProg(v, g){ return !g || v.progs.includes(g); }
+
+function countBy(items, roster, from, to, prog){
+  const map = new Map();
+  for (const m of roster.members) map.set(m, []);
+  for (const v of items){
+    if (v.t < from || v.t >= to || !inProg(v, prog)) continue;
+    for (const e of v.editors){
+      const c = canon(e, roster); if (!c) continue;
+      if (!map.has(c)) map.set(c, []);
+      map.get(c).push(v);
+    }
+  }
+  const rows = [...map.entries()].map(([name, items]) => ({ name, items: items.sort((a, b) => b.t - a.t), n: items.length }));
+  rows.sort((a, b) => a.n - b.n || a.name.localeCompare(b.name, 'ko'));
+  return rows;
+}
+
 function classifyField(text){
   const t = text || '';
   const score = {}, hits = {};
@@ -294,34 +264,7 @@ function classifyField(text){
   const total = FIELD_KEYS.reduce((a, k) => a + score[k], 0);
   const prob = {};
   FIELD_KEYS.forEach(k => prob[k] = total ? score[k] / total : 0);
-  const best = total ? FIELD_KEYS.reduce((a, b) => prob[b] > prob[a] ? b : a) : null;
-  return { prob, best, hits };
-}
-
-function canon(name, roster){
-  if (!roster.members.length) return name;
-  return roster.alias[name] || null; // 명단 밖이면 null
-}
-
-function filterType(v, t){ return t === 'all' || (t === 'd' ? v.d : !v.d); }
-
-// 기간·유형별 집계
-function countBy(videos, roster, from, to, type){
-  const map = new Map();
-  for (const m of roster.members) map.set(m, []);
-  for (const v of videos){
-    if (v.t < from || v.t >= to || !filterType(v, type)) continue;
-    for (const e of v.editors){
-      const c = canon(e, roster); if (!c) continue;
-      if (!map.has(c)) map.set(c, []);
-      map.get(c).push(v);
-    }
-  }
-  const rows = [...map.entries()].map(([name, items]) => ({
-    name, items: items.sort((a, b) => b.t - a.t), n: items.length
-  }));
-  rows.sort((a, b) => a.n - b.n || a.name.localeCompare(b.name, 'ko'));
-  return rows;
+  return { prob, total, hits };
 }
 
 /* ---- 유사도 (단어 + 글자 2-gram TF-IDF) ---- */
@@ -330,29 +273,12 @@ function tokenize(text){
   const tf = new Map();
   const add = k => tf.set(k, (tf.get(k) || 0) + 1);
   for (const w of words){
-    if (w.length < 2) continue;
-    if (/^\d+$/.test(w)) continue;
+    if (w.length < 2 || /^\d+$/.test(w)) continue;
     add('w' + w);
     if (/[가-힣]/.test(w)) for (let i = 0; i < w.length - 1; i++) add('b' + w.slice(i, i + 2));
   }
   return tf;
 }
-
-function buildIndex(videos){
-  const docs = videos.filter(v => v.editors.length);
-  const df = new Map(), tfs = [];
-  for (const v of docs){
-    const tf = tokenize(v.title + '\n' + v.title + '\n' + v.body); // 제목 가중
-    tfs.push(tf);
-    for (const k of tf.keys()) df.set(k, (df.get(k) || 0) + 1);
-  }
-  const N = docs.length;
-  const idf = new Map();
-  for (const [k, n] of df) idf.set(k, Math.log((N + 1) / (n + 0.5)));
-  const vecs = tfs.map(tf => toVec(tf, idf));
-  return { docs, vecs, idf, N };
-}
-
 function toVec(tf, idf){
   const v = new Map(); let norm = 0;
   for (const [k, c] of tf){
@@ -364,22 +290,34 @@ function toVec(tf, idf){
   for (const [k, w] of v) v.set(k, w / norm);
   return v;
 }
-
 function cosine(q, d){
   let s = 0;
   const [small, big] = q.size < d.size ? [q, d] : [d, q];
   for (const [k, w] of small){ const o = big.get(k); if (o) s += w * o; }
   return s;
 }
+function buildIndex(items){
+  const docs = items.filter(v => v.title);
+  const df = new Map(), tfs = [];
+  for (const v of docs){
+    const tf = tokenize(v.title + '\n' + v.title + '\n' + v.body);
+    tfs.push(tf);
+    for (const k of tf.keys()) df.set(k, (df.get(k) || 0) + 1);
+  }
+  const N = docs.length, idf = new Map();
+  for (const [k, n] of df) idf.set(k, Math.log((N + 1) / (n + 0.5)));
+  return { docs, vecs: tfs.map(tf => toVec(tf, idf)), idf, N };
+}
 
-// 편집자별 적합도: 가장 비슷한 3건 평균
-function scoreEditors(index, text, roster, type, topK = 3){
+// 편집자별 경험 점수(가장 비슷한 3건 평균) + 비슷한 기사들의 분야 분포
+function similarity(index, text, roster, topK = 3){
   const q = toVec(tokenize(text), index.idf);
   const per = new Map();
   for (const m of roster.members) per.set(m, []);
+  const sims = [];
   index.docs.forEach((v, i) => {
-    if (!filterType(v, type)) return;
     const s = cosine(q, index.vecs[i]);
+    sims.push({ s, v });
     for (const e of v.editors){
       const c = canon(e, roster); if (!c) continue;
       if (!per.has(c)) per.set(c, []);
@@ -389,92 +327,52 @@ function scoreEditors(index, text, roster, type, topK = 3){
   const rows = [...per.entries()].map(([name, arr]) => {
     arr.sort((a, b) => b.s - a.s);
     const top = arr.slice(0, topK);
-    const raw = top.reduce((a, b) => a + b.s, 0) / topK;
-    return { name, raw, similar: top.filter(x => x.s > 0.02).slice(0, 2), total: arr.length };
+    return { name, raw: top.reduce((a, b) => a + b.s, 0) / topK, similar: top.filter(x => x.s > 0.02).slice(0, 2) };
   });
   const max = Math.max(0, ...rows.map(r => r.raw));
   rows.forEach(r => r.pct = max > 0 ? Math.round(r.raw / max * 100) : 0);
-  rows.sort((a, b) => b.raw - a.raw);
-  return { rows, max };
+  // 가장 비슷한 기사 15건의 홈페이지 분야로 분야 추정
+  sims.sort((a, b) => b.s - a.s);
+  const cateProb = {}; let tot = 0;
+  for (const x of sims.slice(0, 15)){
+    const f = cateField(x.v.cate); if (!f || x.s < 0.03) continue;
+    cateProb[f] = (cateProb[f] || 0) + x.s; tot += x.s;
+  }
+  for (const k in cateProb) cateProb[k] /= tot || 1;
+  return { rows, max, cateProb: tot ? cateProb : null };
 }
 
-// 최종 추천: 담당 분야 60% + 비슷한 아이템 경험 40%
 const W_FIELD = 0.6, W_EXP = 0.4;
-function recommend(index, text, roster, type, fieldOverride){
-  const exp = index ? scoreEditors(index, text, roster, type)
-                    : { rows: roster.members.map(name => ({ name, raw: 0, pct: 0, similar: [], total: 0 })), max: 0 };
+function recommend(index, text, roster, fieldOverride){
+  const sim = index ? similarity(index, text, roster)
+                    : { rows: roster.members.map(name => ({ name, raw: 0, pct: 0, similar: [] })), max: 0, cateProb: null };
   const info = roster.info || {};
-  let prob, best, hits = [], source;
+  let prob = {}, best = null, hits = [], source = 'none';
   if (fieldOverride && FIELDS[fieldOverride]){
     prob = { [fieldOverride]: 1 }; best = fieldOverride; source = 'manual';
   } else {
-    const c = classifyField(text);
-    if (c.best){ prob = c.prob; best = c.best; hits = c.hits[c.best]; source = 'keyword'; }
-    else {
-      // 키워드가 없으면 비슷한 과거 아이템을 편집한 사람들의 분야로 추정
-      prob = {}; let tot = 0;
-      exp.rows.forEach(r => { const f = info[r.name] && info[r.name].field; if (f){ prob[f] = (prob[f] || 0) + r.raw; tot += r.raw; } });
-      if (tot > 0){ for (const k in prob) prob[k] /= tot; best = Object.keys(prob).reduce((a, b) => prob[b] > prob[a] ? b : a); source = 'similar'; }
-      else { prob = {}; best = null; source = 'none'; }
-    }
+    const kw = classifyField(text);
+    const kwProb = kw.total ? kw.prob : null;
+    if (kwProb && sim.cateProb){
+      FIELD_KEYS.forEach(k => prob[k] = 0.5 * (kwProb[k] || 0) + 0.5 * (sim.cateProb[k] || 0)); source = 'both';
+    } else if (kwProb){ prob = kwProb; source = 'keyword'; }
+    else if (sim.cateProb){ prob = sim.cateProb; source = 'similar'; }
+    const keys = Object.keys(prob).filter(k => prob[k] > 0);
+    if (keys.length){ best = keys.reduce((a, b) => prob[b] > prob[a] ? b : a); hits = kw.hits[best] || []; }
   }
   const maxP = Math.max(0, ...Object.values(prob));
-  const rows = exp.rows.map(r => {
+  const rows = sim.rows.map(r => {
     const f = info[r.name] ? info[r.name].field : null;
     const fieldMatch = f && maxP > 0 ? (prob[f] || 0) / maxP : 0;
-    const expRel = r.pct / 100;
-    const final = best ? W_FIELD * fieldMatch + W_EXP * expRel : expRel;
-    return { ...r, field: f, group: info[r.name] ? info[r.name].group : '', fieldMatch, expPct: r.pct, score: Math.round(final * 100) };
+    const final = best ? W_FIELD * fieldMatch + W_EXP * r.pct / 100 : r.pct / 100;
+    return { ...r, field: f, expPct: r.pct, score: Math.round(final * 100) };
   });
   rows.sort((a, b) => b.score - a.score || b.raw - a.raw);
-  return { rows, best, prob, hits, source, expMax: exp.max };
+  return { rows, best, prob, hits, source, expMax: sim.max };
 }
 
 if (typeof module !== 'undefined') module.exports = {
-  parseEditors, isDReport, cleanBody, parseRoster, countBy, buildIndex, scoreEditors, periodStart, kstDayStart,
-  classifyField, recommend, DEFAULT_ROSTER, FIELDS
-};
-
-/* ================= 저장소 (IndexedDB) ================= */
-const DB = {
-  db: null,
-  open(){
-    // 저장소가 막혀 있거나 응답이 없으면 저장 없이 동작
-    return new Promise(res => {
-      const fail = () => { this.db = null; res(); };
-      const timer = setTimeout(fail, 1500);
-      try {
-        const r = indexedDB.open('editStats', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('videos', { keyPath: 'id' });
-        r.onsuccess = () => { clearTimeout(timer); this.db = r.result; res(); };
-        r.onerror = () => { clearTimeout(timer); fail(); };
-      } catch (e){ clearTimeout(timer); fail(); }
-    });
-  },
-  all(){
-    if (!this.db) return Promise.resolve([]);
-    return new Promise((res, rej) => {
-      const r = this.db.transaction('videos').objectStore('videos').getAll();
-      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-    });
-  },
-  put(list){
-    if (!this.db) return Promise.resolve();
-    return new Promise((res, rej) => {
-      const tx = this.db.transaction('videos', 'readwrite');
-      const st = tx.objectStore('videos');
-      list.forEach(v => st.put(v));
-      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
-    });
-  },
-  clear(){
-    if (!this.db) return Promise.resolve();
-    return new Promise((res, rej) => {
-      const tx = this.db.transaction('videos', 'readwrite');
-      tx.objectStore('videos').clear();
-      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
-    });
-  }
+  parseRoster, countBy, buildIndex, similarity, recommend, classifyField, periodStart, cateField, FIELDS
 };
 
 /* ================= 화면 ================= */
@@ -486,15 +384,10 @@ if (typeof document !== 'undefined') (function(){
     set(k, v){ try { localStorage.setItem('es_' + k, v); } catch(e){} }
   };
 
-  const DEFAULT_VIDEO = 'https://youtu.be/MSqhuMoITyk';
-  const rosterText = () => LS.get('roster', null) ?? DEFAULT_ROSTER;
-  let videos = [], index = null, roster = parseRoster(rosterText());
-  let period = 'd7', type = 'all', fitType = 'all', field = '', fitField = '', busy = false;
-
+  let items = [], updated = 0, index = null, roster = parseRoster(LS.get('roster', ''));
+  let period = 'd7', prog = '', field = '', fitField = '', loading = false;
   const status = t => $('#status').textContent = t;
-  const prog = p => $('#prog').style.width = (p * 100) + '%';
 
-  // 탭
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
     document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
     document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
@@ -507,189 +400,97 @@ if (typeof document !== 'undefined') (function(){
     });
   }
   seg('#periodSeg', 'p', v => { period = v; renderStats(); });
-  seg('#typeSeg', 't', v => { type = v; renderStats(); });
-  seg('#fitTypeSeg', 't', v => { fitType = v; if ($('#article').value.trim()) renderFit(); });
+  seg('#progSeg', 'g', v => { prog = v; renderStats(); });
   seg('#fieldSeg', 'f', v => { field = v; renderStats(); });
   seg('#fitFieldSeg', 'f', v => { fitField = v; if ($('#article').value.trim()) renderFit(); });
 
-  // 설정
-  $('#apiKey').value = LS.get('key', '');
-  $('#videoUrl').value = LS.get('video', DEFAULT_VIDEO);
+  $('#roster').value = LS.get('roster', '');
   $('#days').value = LS.get('days', '60');
-  $('#roster').value = rosterText();
   $('#saveBtn').onclick = () => {
-    const oldVideo = LS.get('video', DEFAULT_VIDEO);
-    LS.set('key', $('#apiKey').value.trim());
-    LS.set('video', $('#videoUrl').value.trim());
-    LS.set('days', $('#days').value);
     LS.set('roster', $('#roster').value);
-    if (oldVideo !== $('#videoUrl').value.trim()) LS.set('uploads', '');
+    LS.set('days', $('#days').value);
     roster = parseRoster($('#roster').value);
+    index = null;
     renderAll();
-    status('저장했습니다.');
-    sync();
+    status(`저장했습니다. 팀원 ${roster.members.length}명`);
   };
-  $('#clearBtn').onclick = async () => {
-    await DB.clear(); LS.set('syncedFrom', ''); videos = []; index = null;
-    renderAll(); status('저장된 영상을 지웠습니다. 새로고침을 누르면 다시 불러옵니다.');
-  };
-  $('#syncBtn').onclick = () => sync();
+  $('#syncBtn').onclick = () => load();
 
-  /* ---- YouTube API ---- */
-  function videoIdFrom(url){
-    const m = String(url).match(/(?:youtu\.be\/|v=|shorts\/|live\/)([\w-]{11})/);
-    return m ? m[1] : (/^[\w-]{11}$/.test(url) ? url : null);
-  }
-  async function api(path, params){
-    const key = LS.get('key', '');
-    const qs = new URLSearchParams({ ...params, key });
-    const r = await fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + qs);
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok){
-      const msg = j.error && j.error.message || r.status;
-      if (r.status === 403 && /quota/i.test(msg)) throw new Error('오늘 API 사용량을 다 썼습니다. 내일 다시 시도하세요.');
-      if (r.status === 400 || r.status === 403) throw new Error('API 키를 확인하세요. (' + msg + ')');
-      throw new Error('유튜브 응답 오류: ' + msg);
-    }
-    return j;
-  }
-  async function uploadsId(){
-    let u = LS.get('uploads', '');
-    if (u) return u;
-    const vid = videoIdFrom(LS.get('video', DEFAULT_VIDEO));
-    if (!vid) throw new Error('설정에서 영상 주소를 확인하세요.');
-    const j = await api('videos', { part: 'snippet', id: vid });
-    if (!j.items || !j.items.length) throw new Error('영상을 찾지 못했습니다. 주소를 확인하세요.');
-    u = 'UU' + j.items[0].snippet.channelId.slice(2);
-    LS.set('uploads', u);
-    return u;
-  }
-
-  async function sync(){
-    if (busy) return;
-    if (!LS.get('key', '')){
-      status('설정 탭에서 API 키를 먼저 넣어주세요.');
-      document.querySelector('nav button[data-tab="set"]').click();
-      return;
-    }
-    busy = true; $('#syncBtn').disabled = true;
+  async function load(){
+    if (loading) return;
+    loading = true; $('#syncBtn').disabled = true; status('불러오는 중…');
     try {
-      const pl = await uploadsId();
-      const days = +LS.get('days', '60');
-      const cutoff = Date.now() - days * DAY;
-      const syncedFrom = +LS.get('syncedFrom', '0') || Infinity;
-      const known = new Set(videos.map(v => v.id));
-      let token = '', page = 0, added = 0, done = false;
-      while (!done){
-        const j = await api('playlistItems', {
-          part: 'snippet,contentDetails', playlistId: pl, maxResults: 50, ...(token ? { pageToken: token } : {})
-        });
-        page++;
-        const batch = [];
-        let allKnown = true, oldest = Infinity;
-        for (const it of j.items || []){
-          const sn = it.snippet || {};
-          const id = sn.resourceId && sn.resourceId.videoId;
-          const t = Date.parse((it.contentDetails && it.contentDetails.videoPublishedAt) || sn.publishedAt);
-          if (!id || !t) continue;
-          oldest = Math.min(oldest, t);
-          if (t < cutoff) continue;
-          if (known.has(id)) continue;
-          allKnown = false;
-          if (/^(Private|Deleted) video$/.test(sn.title)) continue;
-          const desc = sn.description || '';
-          batch.push({
-            id, t, title: sn.title || '',
-            editors: parseEditors(desc),
-            d: isDReport(sn.title, desc),
-            body: cleanBody(desc)
-          });
-        }
-        if (batch.length){ await DB.put(batch); videos.push(...batch); batch.forEach(v => known.add(v.id)); added += batch.length; }
-        token = j.nextPageToken;
-        const span = Math.min(1, (Date.now() - oldest) / (days * DAY));
-        prog(isFinite(span) ? span : 0);
-        status(`불러오는 중… ${fmtDate(oldest)}까지 (${added}개 추가)`);
-        if (!token || oldest < cutoff) done = true;
-        // 이미 받은 구간에 닿았고, 예전에 cutoff까지 다 받아둔 경우 중단
-        if (allKnown && syncedFrom <= cutoff) done = true;
-        if (page > 400) done = true;
-      }
-      LS.set('syncedFrom', String(Math.min(cutoff, syncedFrom === Infinity ? cutoff : syncedFrom)));
-      // 기간 밖 오래된 영상 정리 (메모리 절약)
-      videos = videos.filter(v => v.t >= cutoff - 30 * DAY);
+      const r = await fetch('data/articles.json?v=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' });
+      if (!r.ok) throw new Error('데이터 파일 응답 ' + r.status);
+      const j = await r.json();
+      items = Object.values(j.articles || {}).sort((a, b) => b.t - a.t);
+      updated = j.updated || 0;
       index = null;
-      LS.set('lastSync', String(Date.now()));
       renderAll();
-      status(`업데이트 완료 · 새 영상 ${added}개 · ${fmtDate(Date.now())}`);
+      status(`데이터 ${fmtDate(updated)} 기준 · 기사 ${items.length}건 · 30분마다 자동 갱신` +
+        (roster.members.length ? '' : ' · 설정에서 팀원 명단을 넣으면 분야별 추천이 켜져요'));
     } catch (e){
-      status('⚠ ' + e.message);
+      status('⚠ 데이터를 불러오지 못했어요: ' + e.message);
     } finally {
-      busy = false; $('#syncBtn').disabled = false; setTimeout(() => prog(0), 400);
+      loading = false; $('#syncBtn').disabled = false;
     }
   }
 
-  /* ---- 렌더링 ---- */
-  function itemHTML(v, extra){
-    return `<a class="item" href="https://youtu.be/${esc(v.id)}" target="_blank" rel="noopener">
+  function itemHTML(v){
+    const pg = v.progs.map(p => `<span class="tag p">${PROG_SHORT[p] || p}</span>`).join('');
+    return `<a class="item" href="https://news.sbs.co.kr/news/endPage.do?news_id=${esc(v.id)}" target="_blank" rel="noopener">
       <span class="when">${fmtDate(v.t)}</span>
-      <span class="t">${v.d ? '<span class="tag d">D</span> ' : ''}${esc(v.title)}${extra || ''}</span></a>`;
+      <span class="t">${pg}${esc(v.title)}</span></a>`;
   }
-
   function tags(name){
     const i = roster.info && roster.info[name]; if (!i) return '';
     return (i.field ? `<span class="tag f" style="color:${FIELDS[i.field].color}">${FIELDS[i.field].label}</span>` : '') +
            (i.group ? `<span class="tag g">${esc(i.group)}</span>` : '');
   }
+  function bindRows(box){ box.querySelectorAll('.row').forEach(el => el.querySelector('.rowhead').onclick = () => el.classList.toggle('open')); }
 
   function renderStats(){
     const now = Date.now();
-    let rows = countBy(videos, roster, periodStart(period, now), now + DAY, type);
+    let rows = countBy(items, roster, periodStart(period, now), now + DAY, prog);
     if (field) rows = rows.filter(r => roster.info[r.name] && roster.info[r.name].field === field);
     const total = rows.reduce((a, r) => a + r.n, 0);
     const max = Math.max(1, ...rows.map(r => r.n));
     $('#statsSummary').textContent = rows.length
-      ? `${rows.length}명 · 총 ${total}건 · 1인 평균 ${(total / rows.length).toFixed(1)}건 · 적은 순`
-      : '';
-    if (!videos.length){
-      $('#statsList').innerHTML = `<div class="empty">아직 불러온 영상이 없어요.<br>설정에서 API 키를 넣고 새로고침을 누르세요.</div>`;
-      return;
-    }
-    if (!rows.length){
-      $('#statsList').innerHTML = `<div class="empty">이 기간에 집계된 편집 기록이 없어요.</div>`;
-      return;
-    }
+      ? `${rows.length}명 · 총 ${total}건 · 1인 평균 ${(total / rows.length).toFixed(1)}건 · 적은 순` : '';
+    if (!items.length){ $('#statsList').innerHTML = `<div class="empty">데이터를 불러오는 중이에요.</div>`; return; }
+    if (!rows.length){ $('#statsList').innerHTML = `<div class="empty">이 조건에 해당하는 편집 기록이 없어요.</div>`; return; }
     $('#statsList').innerHTML = rows.map(r => `
       <div class="row">
         <div class="rowhead">
           <span class="name">${esc(r.name)}</span>
-          <div class="barwrap"><div class="bar ${r.n ? '' : 'zero'}" style="width:${r.n / max * 100}%"></div></div>
+          <div class="barwrap"><div class="bar" style="width:${r.n / max * 100}%"></div></div>
           <span class="num">${r.n}건</span>
         </div>
         <div class="meta" style="padding-left:0;margin-top:2px">${tags(r.name)}</div>
-        <div class="detail">${r.items.slice(0, 20).map(v => itemHTML(v)).join('') || '<span style="color:var(--sub)">이 기간 편집 없음</span>'}
+        <div class="detail">${r.items.slice(0, 20).map(itemHTML).join('') || '<span style="color:var(--sub)">이 기간 편집 없음</span>'}
           ${r.items.length > 20 ? `<div class="hint">외 ${r.items.length - 20}건</div>` : ''}</div>
       </div>`).join('');
-    $('#statsList').querySelectorAll('.row').forEach(el =>
-      el.querySelector('.rowhead').onclick = () => el.classList.toggle('open'));
+    bindRows($('#statsList'));
   }
 
   function renderFit(){
     const text = $('#article').value.trim();
     const box = $('#fitResult');
     if (!text){ box.innerHTML = ''; return; }
-    if (videos.length && !index) index = buildIndex(videos);
-    const R = recommend(videos.length ? index : null, text, roster, fitType, fitField);
+    if (items.length && !index){
+      const from = Date.now() - (+LS.get('days', '60')) * DAY;
+      index = buildIndex(items.filter(v => v.t >= from));
+    }
+    const R = recommend(items.length ? index : null, text, roster, fitField);
     const now = Date.now();
-    const recent = new Map(countBy(videos, roster, periodStart('d7', now), now + DAY, 'all').map(r => [r.name, r.n]));
+    const recent = new Map(countBy(items, roster, periodStart('d7', now), now + DAY, '').map(r => [r.name, r.n]));
     const vals = [...recent.values()].sort((a, b) => a - b);
     const median = vals.length ? vals[Math.floor((vals.length - 1) / 2)] : 0;
     let html = '';
-    // 판별된 분야
     if (R.best){
       const why = R.source === 'manual' ? '직접 선택'
-        : R.source === 'keyword' ? '키워드: ' + R.hits.slice(0, 6).join(' · ')
-        : '비슷한 과거 아이템 기준 추정';
+        : R.source === 'similar' ? '비슷한 과거 기사들의 분야 기준'
+        : (R.hits.length ? '키워드: ' + R.hits.slice(0, 6).join(' · ') : '') + (R.source === 'both' ? ' + 비슷한 과거 기사 분야' : '');
       const others = Object.keys(R.prob).filter(k => k !== R.best && R.prob[k] >= 0.25)
         .map(k => `${FIELDS[k].label} ${Math.round(R.prob[k] * 100)}%`).join(', ');
       html += `<div class="card fieldbox">판별 분야 <b style="color:${FIELDS[R.best].color}">${FIELDS[R.best].label}</b>
@@ -698,9 +499,8 @@ if (typeof document !== 'undefined') (function(){
     } else {
       html += `<div class="warnbox">분야를 판별하지 못했어요. 위에서 분야를 직접 골라주세요. 지금은 경험만으로 계산했습니다.</div>`;
     }
-    if (!videos.length) html += `<div class="warnbox">과거 영상을 아직 불러오지 않아 담당 분야만 반영했어요.</div>`;
+    if (!roster.members.length) html += `<div class="warnbox">팀원 명단이 없어서 담당 분야를 반영하지 못했어요. 설정에서 명단을 넣어주세요.</div>`;
     else if (R.expMax < 0.08) html += `<div class="warnbox">비슷한 과거 아이템이 거의 없어 경험 점수 차이는 작아요.</div>`;
-
     const rows = R.rows.slice(0, 15);
     html += '<div class="card">' + rows.map(r => {
       const n7 = recent.get(r.name) || 0;
@@ -720,16 +520,16 @@ if (typeof document !== 'undefined') (function(){
     }).join('') + '</div>';
     if (R.rows.length > 15) html += `<div class="hint">상위 15명만 표시</div>`;
     box.innerHTML = html;
-    box.querySelectorAll('.row').forEach(el => el.querySelector('.rowhead').onclick = () => el.classList.toggle('open'));
+    bindRows(box);
   }
   $('#fitBtn').onclick = renderFit;
 
   function renderMiss(){
     const from = periodStart('d30', Date.now());
-    const recent = videos.filter(v => v.t >= from).sort((a, b) => b.t - a.t);
+    const recent = items.filter(v => v.t >= from);
     const miss = recent.filter(v => !v.editors.length);
     $('#missList').innerHTML = miss.length
-      ? `<div class="hint" style="margin:0 0 6px">${miss.length}개 / 전체 ${recent.length}개</div>` + miss.slice(0, 100).map(v => itemHTML(v)).join('')
+      ? `<div class="hint" style="margin:0 0 6px">${miss.length}건 / 전체 ${recent.length}건</div>` + miss.slice(0, 100).map(itemHTML).join('')
       : '<span style="color:var(--sub)">없음</span>';
     if (!roster.members.length){
       $('#unknownNames').innerHTML = '<span style="color:var(--sub)">명단이 비어 있어 모든 이름을 집계 중입니다.</span>';
@@ -739,7 +539,7 @@ if (typeof document !== 'undefined') (function(){
     recent.forEach(v => v.editors.forEach(e => { if (!canon(e, roster)) cnt.set(e, (cnt.get(e) || 0) + 1); }));
     const list = [...cnt.entries()].sort((a, b) => b[1] - a[1]);
     $('#unknownNames').innerHTML = list.length
-      ? list.map(([n, c]) => `<span class="tag" style="display:inline-block;margin:3px 4px 3px 0;background:#232a37;color:var(--text)">${esc(n)} ${c}</span>`).join('')
+      ? list.map(([n, c]) => `<span class="tag" style="margin:3px 4px 3px 0;background:#232a37;color:var(--text)">${esc(n)} ${c}</span>`).join('')
       : '<span style="color:var(--sub)">없음</span>';
   }
 
@@ -747,23 +547,12 @@ if (typeof document !== 'undefined') (function(){
     renderStats();
     if ($('#article').value.trim()) renderFit();
     renderMiss();
-    const last = +LS.get('lastSync', '0');
-    $('#cacheInfo').textContent = `저장된 영상 ${videos.length}개` + (last ? ` · 마지막 업데이트 ${fmtDate(last)}` : '');
+    $('#dataInfo').textContent = items.length ? `기사 ${items.length}건 · 데이터 ${fmtDate(updated)} 기준` : '';
   }
 
-  // 시작
-  DB.open().then(DB.all.bind(DB)).then(list => {
-    videos = list || [];
-    renderAll();
-    if (LS.get('key', '')){
-      const last = +LS.get('lastSync', '0');
-      if (Date.now() - last > 10 * 60 * 1000) sync();
-      else status(`마지막 업데이트 ${fmtDate(last)}`);
-    } else {
-      status('설정 탭에서 API 키를 넣어주세요.');
-    }
-    if (!roster.members.length) setTimeout(() => status($('#status').textContent + ' · 설정에서 팀원 명단을 붙여넣으면 분야별 추천이 켜져요.'), 0);
-  }).catch(e => status('⚠ 브라우저 저장소를 열 수 없습니다: ' + e.message));
+  load();
+  // 화면을 켜둔 채로 있으면 10분마다 새 데이터 확인
+  setInterval(() => { if (!document.hidden) load(); }, 10 * 60 * 1000);
 })();
 </script>
 </body>

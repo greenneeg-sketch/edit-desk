@@ -1,0 +1,171 @@
+// SBS 뉴스 홈페이지에서 프로그램별 방송 아이템과 영상편집 크레딧을 모아 data/articles.json 에 저장
+// 사용: DAYS=2 node scripts/collect.mjs   (DAYS = 오늘부터 며칠 전까지 다시 읽을지)
+import fs from 'node:fs/promises';
+
+const BASE = 'https://news.sbs.co.kr';
+const PROGRAMS = [
+  { code: 'R2', name: '모닝와이드' },   // 1부
+  { code: 'R8', name: '모닝와이드' },   // 2부
+  { code: 'RO', name: '오뉴스' },
+  { code: 'R1', name: '8뉴스' },
+  { code: 'R5', name: '나이트라인' },
+];
+const D_THEME = '10000000349';         // D리포트
+const FILE = new URL('../data/articles.json', import.meta.url);
+const DAYS = Math.max(1, +(process.env.DAYS || 2));
+const KEEP_DAYS = 60;                  // 이보다 오래된 기사는 정리
+const BODY_LEN = 220;                  // 적합도 비교용 본문 길이
+const RECHECK_HOURS = 48;              // 크레딧이 없던 기사는 이 시간 동안 다시 확인
+const KST = 9 * 3600e3, DAY = 86400e3;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let requests = 0;
+async function get(path){
+  for (let tryNo = 0; tryNo < 3; tryNo++){
+    try {
+      await sleep(250);
+      requests++;
+      const r = await fetch(BASE + path, { headers: { 'User-Agent': 'Mozilla/5.0 (edit-desk collector)' } });
+      if (r.ok) return await r.text();
+      if (r.status < 500) throw new Error('HTTP ' + r.status);
+    } catch (e){
+      if (tryNo === 2) throw e;
+    }
+    await sleep(1500);
+  }
+}
+
+const decode = s => (s || '')
+  .replace(/&hellip;/g, '…').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>').replace(/&middot;/g, '·').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n));
+
+// 영상편집 크레딧 → 이름 목록 (index.html 의 parseEditors 와 같은 규칙)
+function parseEditors(text){
+  const out = [];
+  const re = /(?:영상\s*)?편\s*집\s*[:：]\s*([^,，)\]\n|<]+)/g;
+  let m;
+  while ((m = re.exec(text))){
+    const before = text.slice(Math.max(0, m.index - 2), m.index);
+    if (/구성|자막/.test(before)) continue;
+    const chunk = m[1].split(/[\/\s]*[가-힣A-Za-z]+\s*[:：]/)[0].replace(/(기자|PD|감독)/g, ' ');
+    for (const part of chunk.split(/[·ㆍ・\/、&+]|및/)){
+      const words = part.split(/\s+/).map(w => w.replace(/[^가-힣A-Za-z]/g, '')).filter(Boolean);
+      const names = words.length && words.every(w => w.length === 1) ? [words.join('')] : words;
+      for (const n of names) if (n.length >= 2 && n.length <= 6 && !out.includes(n)) out.push(n);
+    }
+  }
+  return out;
+}
+
+function kstDate(ms){
+  const d = new Date(ms + KST);
+  return d.getUTCFullYear() + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0');
+}
+
+// 프로그램 하루치 목록
+async function programList(code, ymd){
+  const html = await get(`/news/programMain.do?prog_cd=${code}&broad_date=${ymd}`);
+  // 없는 날짜는 다른 날로 넘어가므로 제목의 날짜를 확인
+  const y = +ymd.slice(0, 4), mo = +ymd.slice(4, 6), d = +ymd.slice(6, 8);
+  if (!html.includes(`${y}년 ${mo}월 ${d}일`)) return [];
+  const list = html.split('id="article-list"')[1] || '';
+  const items = [];
+  const re = /news_id=(N\d+)&amp;plink=THUMB[\s\S]*?<em class="cate">([^<]*)<\/em>([^<]*)/g;
+  let m;
+  while ((m = re.exec(list))) items.push({ id: m[1], cate: m[2].trim(), title: decode(m[3].trim()) });
+  return items;
+}
+
+// D리포트 목록 (페이지 단위, 최신순)
+async function dReportList(sinceMs){
+  const out = [];
+  for (let page = 1; page <= 60; page++){
+    const html = await get(`/news/newsPlusList.do?themeId=${D_THEME}&pageIdx=${page}`);
+    const re = /<a class="news" href="\/news\/endPage\.do\?news_id=(N\d+)"[\s\S]*?<span class="date">\s*(\d{4})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2})/g;
+    let m, oldest = Infinity, n = 0;
+    while ((m = re.exec(html))){
+      const t = Date.UTC(+m[2], +m[3] - 1, +m[4], +m[5], +m[6]) - KST;
+      oldest = Math.min(oldest, t); n++;
+      if (t >= sinceMs) out.push({ id: m[1] });
+    }
+    if (!n || oldest < sinceMs) break;
+  }
+  return out;
+}
+
+async function article(id){
+  const html = await get(`/news/endPage.do?news_id=${id}`);
+  const meta = p => { const m = html.match(new RegExp(`<meta property="${p}" content="([^"]*)"`)); return m ? decode(m[1]) : ''; };
+  const bodyStart = html.indexOf('itemprop="articleBody"');
+  const bodyHtml = bodyStart >= 0 ? html.slice(bodyStart, bodyStart + 30000) : '';
+  const bodyText = decode(bodyHtml.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' '))
+    .replace(/^[^>]*>/, '');
+  const credits = bodyText.match(/\([^()]*편\s*집\s*[:：][^()]*\)/g) || [];
+  const editors = parseEditors(credits.join('\n') || bodyText);
+  const clean = bodyText.replace(/<\s*(앵커|기자|리포트|인터뷰|녹취|현장음)[^>]*>/g, ' ')
+    .replace(/\([^()]*(취재|편집|디자인)\s*[:：][^()]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  return {
+    title: meta('og:title'),
+    t: Date.parse(meta('article:published_time')) || null,
+    cate: meta('article:section'),
+    editors,
+    body: clean.slice(0, BODY_LEN),
+  };
+}
+
+async function main(){
+  let db = {};
+  try { db = JSON.parse(await fs.readFile(FILE, 'utf8')).articles || {}; } catch {}
+  const now = Date.now();
+  const sinceMs = Math.floor((now + KST) / DAY) * DAY - KST - (DAYS - 1) * DAY;
+
+  // 1) 날짜별 프로그램 목록
+  const found = new Map(); // id -> {progs:Set, cate, title, airDay}
+  for (let i = 0; i < DAYS; i++){
+    const ymd = kstDate(now - i * DAY);
+    for (const p of PROGRAMS){
+      let items = [];
+      try { items = await programList(p.code, ymd); } catch (e){ console.warn('목록 실패', p.name, ymd, e.message); }
+      for (const it of items){
+        const f = found.get(it.id) || { progs: new Set(), cate: it.cate, title: it.title, airDay: ymd };
+        f.progs.add(p.name);
+        found.set(it.id, f);
+      }
+    }
+  }
+  try {
+    for (const it of await dReportList(sinceMs)){
+      const f = found.get(it.id) || { progs: new Set() };
+      f.progs.add('D리포트');
+      found.set(it.id, f);
+    }
+  } catch (e){ console.warn('D리포트 목록 실패', e.message); }
+
+  // 2) 새 기사 / 크레딧 없던 기사만 열어봄
+  let fetched = 0, added = 0;
+  for (const [id, f] of found){
+    const old = db[id];
+    const progs = [...new Set([...(old ? old.progs : []), ...f.progs])];
+    const needFetch = !old || (!old.editors.length && now - (old.chk || 0) > 3 * 3600e3 && now - old.t < RECHECK_HOURS * 3600e3);
+    if (!needFetch){ old.progs = progs; continue; }
+    try {
+      const a = await article(id); fetched++;
+      if (!old) added++;
+      db[id] = {
+        id, t: a.t || (old && old.t) || now, title: a.title || f.title || '', cate: a.cate || f.cate || '',
+        progs, editors: a.editors, body: a.body, chk: now,
+      };
+    } catch (e){ console.warn('기사 실패', id, e.message); }
+  }
+
+  // 3) 오래된 기사 정리 후 저장
+  for (const id in db) if (now - db[id].t > KEEP_DAYS * DAY) delete db[id];
+  const list = Object.values(db).sort((a, b) => b.t - a.t);
+  await fs.mkdir(new URL('../data/', import.meta.url), { recursive: true });
+  await fs.writeFile(FILE, JSON.stringify({ updated: now, articles: Object.fromEntries(list.map(a => [a.id, a])) }));
+  const noCredit = list.filter(a => !a.editors.length).length;
+  console.log(`목록 ${found.size}건 · 새 기사 ${added} · 기사 열람 ${fetched} · 요청 ${requests}회 · 저장 ${list.length}건 (크레딧 없음 ${noCredit})`);
+}
+
+main().catch(e => { console.error(e); process.exit(1); });
