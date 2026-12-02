@@ -329,7 +329,7 @@
 
     <label for="roster">2027년 담당 분야 명단</label>
     <textarea id="roster" style="min-height:240px" placeholder="이름, 분야&#10;홍길동, 사회&#10;..."></textarea>
-    <div class="hint">기본 명단이 들어가 있어요(비밀번호로 암호화). 고치면 이 기기에서만 바뀝니다. 형식은 <b>이름, 분야</b> (분야: 정치·국제·경제·사회·스포츠). 표기가 여러 가지면 <b>이름, 분야 = 별칭1, 별칭2</b>. <b>2026년 12월 31일까지는 최근 3개월 크레딧으로 분야를 자동 추정</b>하고(점선 표시), 1월 1일부터 이 명단의 분야를 씁니다. 조와 역할은 근무표에서 읽어요.</div>
+    <div class="hint">기본 명단이 들어가 있어요(비밀번호로 암호화). 고치면 이 기기에서만 바뀝니다. 형식은 <b>이름, 분야</b> (분야: 정치·국제·경제·사회·스포츠). 배정하지 않는 사람은 <b>이름, 팀장</b>처럼 역할(팀장·데스크·인제스트·뉴스헌터스)을 적으면 추천에서 빠져요. 표기가 여러 가지면 <b>이름, 분야 = 별칭1, 별칭2</b>. <b>2026년 12월 31일까지는 최근 3개월 크레딧으로 분야를 자동 추정</b>하고(점선 표시), 1월 1일부터 이 명단의 분야를 씁니다. 조와 역할은 근무표에서 읽어요.</div>
 
     <label for="days">배정 추천 비교 기간</label>
     <select id="days">
@@ -397,7 +397,9 @@ function parseRoster(text){
     alias[name] = name;
     const tail = parts.slice(1).join(' ');
     const field = FIELD_KEYS.find(k => tail.includes(k) || tail.includes(FIELDS[k].label)) || null;
-    info[name] = { field };
+    // 배정하지 않는 역할 (명단에 "이름, 팀장"처럼 적음)
+    const rm = tail.match(/팀장|데스크|인제스트|뉴스헌터스|헌터스/);
+    info[name] = { field, role: rm ? (rm[0] === '헌터스' ? '뉴스헌터스' : rm[0]) : null };
     if (rest) rest.split(/[,，]/).map(a => a.replace(/\s/g, '')).filter(Boolean).forEach(a => alias[a] = name);
   }
   return { members, alias, info };
@@ -704,11 +706,11 @@ function startApp(DEF){
     for (let i = 0; i < 7; i++){ const d = sched.days[ymd(Date.now() - i * DAY)]; if (d && WORKING.includes(d[name])) n++; }
     return n;
   };
+  // 배정 대상에서 빼는 역할: 근무표 메모·오늘 데스크 칸 → 명단에 적은 역할 순
   const roleOf = name => {
-    if (!sched) return null;
-    if (sched.roles[name]) return sched.roles[name];
-    if ((sched.desks[todayKey()] || []).includes(name)) return '오늘 데스크';
-    return null;
+    if (sched && sched.roles[name]) return sched.roles[name];
+    if (sched && (sched.desks[todayKey()] || []).includes(name)) return '오늘 데스크';
+    return roster.info[name] && roster.info[name].role || null;
   };
 
   /* ---- 탭·버튼 ---- */
@@ -876,6 +878,7 @@ function startApp(DEF){
     let h = '';
     const fi = fieldInfo(name);
     if (fi) h += `<span class="tag f${fi.guess ? ' guess' : ''}" style="--fc:${FIELDS[fi.field].color}" title="${fi.guess ? '최근 크레딧으로 추정한 분야' : '담당 분야'}">${FIELDS[fi.field].label}</span>`;
+    if (!sched && roleOf(name)) h += `<span class="tag g">${esc(roleOf(name))}</span>`;
     if (sched){
       if (sched.groups[name]) h += `<span class="tag g">${esc(sched.groups[name])}</span>`;
       const role = roleOf(name), sh = shiftOf(name);
@@ -935,7 +938,7 @@ function startApp(DEF){
     if (field) rows = rows.filter(r => fieldOf(r.name) === field);
     if (order === 'desc') rows.sort((a, b) => b.n - a.n || b.r - a.r || a.name.localeCompare(b.name, 'ko'));
     else if (order === 'name') rows.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-    if (sched) rows.sort((a, b) => (roleOf(a.name) ? 1 : 0) - (roleOf(b.name) ? 1 : 0));   // 데스크·인제스트·팀장은 아래로
+    rows.sort((a, b) => (roleOf(a.name) ? 1 : 0) - (roleOf(b.name) ? 1 : 0));   // 데스크·인제스트·팀장은 아래로
     const tn = rows.reduce((a, r) => a + r.n, 0), tr = rows.reduce((a, r) => a + r.r, 0);
     const max = Math.max(1, ...rows.map(r => r.n + r.r));
     const avg = rows.length ? tn / rows.length : 0;
@@ -954,7 +957,7 @@ function startApp(DEF){
     const unit = 100 / max;
     $('#statsList').innerHTML = rows.map(r => {
       const sh = sched ? shiftOf(r.name) : null;
-      const off = sched && (roleOf(r.name) || (sh && !WORKING.includes(sh)));
+      const off = roleOf(r.name) || (sched && sh && !WORKING.includes(sh));
       // 신규를 먼저(왼쪽), 재편집을 뒤에 쌓아 평균선(신규 기준)과 바로 비교되게
       const fo = v => { const i = FIELD_KEYS.indexOf(cateField(v.cate)); return i < 0 ? 99 : i; };
       const clips = [...r.items].sort((a, b) => (a.re ? 1 : 0) - (b.re ? 1 : 0) || fo(a) - fo(b)).map(v => {
@@ -1009,7 +1012,7 @@ function startApp(DEF){
       groups = [[fitProg ? `${fitProg} 담당 근무조 (${ok.map(s => SHIFT_LABEL[s]).join('·')})` : '오늘 근무자', elig, false],
                 [other.length ? '다른 근무조' : '', other, true]];
       html += `<div class="hint" style="margin:-4px 2px 8px">휴무·야퇴·교육 ${off}명, 데스크·인제스트·팀장은 제외했어요.</div>`;
-    } else groups = [['', rows.slice(0, 15), false]];
+    } else groups = [['', rows.filter(r => !roleOf(r.name)).slice(0, 15), false]];
     const pool = groups[0][1];
     // 여유 판단: 근무표가 있으면 근무일 1일당 신규 건수, 없으면 7일 건수
     const load7 = name => { const w = workDays7(name); return w === null ? (recent.get(name) || 0) : (recent.get(name) || 0) / Math.max(1, w); };
@@ -1235,7 +1238,7 @@ function startApp(DEF){
 
 /* ================= 비밀번호 잠금 ================= */
 // 명단·근무표 주소는 비밀번호로 암호화되어 있음 (PBKDF2 + AES-GCM)
-const ENC = {"salt":"lKqNsCdc59k5Duw0krFeEQ==","iv":"CimRCannrxFxhcyc","iter":250000,"ct":"zLoaO6J+oj6lA5LdTn/1xKmNRmmtVLKGkqKXgTv2kmclLR/se0gP+5X3azCWmX80WJES2kzEYsKg8p2SzOVf2uQD8c1PxEb5EorCuohd4ON9uGNZiVMDO6gpmemuJ0tohBCkPH32fK7a25zVw4k4BP/U++WoNxeMbOLxc/GgLFwMANihzXqY6ezcOctSkHtMcdOxrYRN0G+zVE1yepEScNL1ibhMEz+XqMMzKm9JrB0MLq/LEHBD4qjoQKfcbHL7qRTps1HYXwZ1pVuhniXQ/1LBCMwQS3gOeKrEjgVLpqfy8O+5viZFGC2xAiZTsCBRr9nQbbbBbFvuYG2gdpDnlGGkC7PxH8I/eYraN+JbdP9LbjaupJEY0MqTnt+RW+4WjsU7Yz4CoTrdA2t9zFI2eZYSrGxp6wbC9JFSfIItNTtyh96iVZ/kvJQmBMG/d8on+MxUS3DYM1xglz8B71FxkquzbrExHPUAJsC77IRoR6KOg3X+YKSQM6hpxqsmWlvXtagVCvoqzoo0NrVL+hX1A/V1uSiIvKpp8ZkqJbvSXsDOQcp/e3a4mOFUlFp6gkEndRP8T2xlghqnwzG+8mVyfS7nsoRW8pCayFsH4Iz3UZkkLCcEy563ofuHYBKS+dFvnGuae87LLOCsF/CMC18QJ3jG1eJQ0C5I543XHxCgxNMnInzEA1XQ1HQYJT079yqca2WG1MJ2nNUp4qeJGgtP/jlFf8sJuhkHRSM6PUcNY/kO8r2Cso3+o1u5gMuzhU3ffTJ+gzENz45OVhRs3LgFG2qbxhqRE2NxZzLI7Af0oPVCGkSWjrd2JuGlstsKbl12iCviPgCMq/f/A5YbMWB5QC246eVhzaqE/XoDw3lAy0H3K0WJXXwEZ9rFDQPCNLWppV5u7maTFYRiCWI1khuL6vR0Hms4Ra287C4LAdQr9dcXC+udylkeuD9TLz3zSq0+iEZa8FOIG5/Ur6GOcFoJxTnhmWJoN0Z0ObpGdziTYL24XD9+wNmcYTHtlkzqNivTN41RAQoVPNnTxs4NxPeH1CkFR7t3DLwMwItxVzuIjhEatRODuGbKBX46k2mk31lLwM/V6NrdGi5uRPaCfZeH9wKSOmO4miAsX6HyU3I15vWYF1AK0htcfT6xL5B/XcbLDoht4d9CoIGjbxr0u7SW5G30CPhy/+vxUe1aHwhZh/59S1AHkML1yxJ+5sJIODZAhWIfTq6npOkOR3z9WWfHUY02FkkwSq2+/qHYdkopBu0RzoCHm+ND5leFvgQO7NZBgTjErYUp54nvUyQX4iD8"};
+const ENC = {"salt":"qeBLul8hvTujSKcnoGb9wg==","iv":"NZaJQaXkatCo3Z9B","iter":250000,"ct":"MLVIjxhRA03hkTMTB295l3lHIUlbwS2bb4PGISS2jjakTy49+HjtfS7YAaWkcBaR6HtPPSdeqAxN22My14xuxmiBbHMxj+nBuhLg8Yb/18FzXBlODBHyRbqKbW0f53bZgnAFeIWg3S4Pv3cBRDEo7axqpxxSE2oJA07qVQHwDbq4bumr9l671yU5nms36sL46LjtJqYx0UX080pxl6HbJ3Fm3GVQGdY/CSjJGZJ3XFQn+OC5QNUaVIlXFb7YMZs0cHF80WJDWPbOhm11PqN2fEeJXs+JnMsdXnjgCZptiR7/rE9rMbY7Gws85XnSt/iwrwsP1kqvLz7pQh+dnwvhgpJYk25ig2MJo5r21940mSGEFkZzYF/tVr/b4KOtRdt4wguKT8qxSoS5p7onnaMbo8Z1cJnQTpzyMZ3rs4LYL48VlIxpkpQ8Q/eRgLgIUcVwusWLX18PlWQoHprvRP4r6kRvkJAqIL3vEIX+9DTs8pL4oLJaSZG2CxWm0YKBtV6b9QrvaRc++SxoZpqalS3soY8/6S5o0Hfv3omK0ZbE3heAsQRQjFYTTE7cHF3NtaGh+mENJ4wCOmGfBXbmwPgzWp1ZNHV876F7s+wxOm0/Am5MyhCKpGRQ48u8/1AlrAPaAElGsCEMrlTanvWNxYoaFHGi+Jbbo6b82BafoPhWahqAkeRCWYLATEhuQm5KXFDqjEOJpRz/OOxPGKj7NnTGcbzRskON6dKNXYH8nssEmaWaOX4y5URKYbVPuzvbJxJGmViY26kr+VGOEfHEiFnnAHSnJPleJyBRwx6v3z5gYGHzwosFGiUrLDC7dtCtD+QlB2UzJIuN0qzQCDy1XWAQ2XVTQNKggTB0npq+IQ4rTfvM7P0p4kiqZyIQKqrCDuIz2zwncuSxKlCV+KH8LzZNJDzSdneq0BWzzSc/tCGGJz8qOgLU0KtgcFvijYVhpvR6/zc4x4jPFs/zGa7didb1GSDSwSfWW4vMoXqboFrXNT09v3ZgPJd+CvD3rKBPH9PG+aSus19v/Ujvr7EHddYfScQlBeXt/7uc85l1bCBGdHIQC1KS7N4/Aysy3UAWSFfxPjgIaybTWN2xRHrsOL4BNOt0nT7tTGehXzp3ooQlk9UoZi+7kw6oclhm5EhkD8PTTC6oYSX5JiLjO13kcdhVukfT0xQQe+tP1iw/WGObtKIr2mbLwSYSE54SrMv7Qbttn30xE78+vAD+FP83/TPtpZ+fBhglaaz4fxkqaeE8U1OKgXI8kI1c2gt7iBbpiNyWV1cOx7exSSjjGgUkNImc9Fx4BI3PBQCcUVvKwDLHLAZFARBj5vMPveIU9e6twd57Y7na+evyqRWsc4CNxt11pYpU0hZq3BvHIFKvH7Axy6rieokTxHlx0hX1lCyvPlJbKy2hoN9nZIJh9scth6ptpg9kE6YJI+LVsF9NzfqeSvnsa+JD0pzdy+FEryRYcB1IAkxVuXIq57nz2CaH8eH5xDSKosRtP/g97qgtDNRLrh0eDhCp3WNFgn5bhz2VPxE2IOfr499l"};
 async function unlock(pw){
   const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
