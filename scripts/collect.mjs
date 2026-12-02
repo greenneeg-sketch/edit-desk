@@ -114,6 +114,38 @@ async function article(id){
   };
 }
 
+const RE_WINDOW = 36 * 3600e3, RE_SIM = 0.6;
+function bigramVec(text){
+  const m = new Map();
+  for (const w of (text || '').toLowerCase().replace(/[^가-힣a-z0-9]+/g, ' ').split(' ')){
+    if (w.length < 2) continue;
+    for (let i = 0; i < w.length - 1; i++){ const k = w.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); }
+  }
+  let n = 0; for (const v of m.values()) n += v * v; n = Math.sqrt(n) || 1;
+  for (const [k, v] of m) m.set(k, v / n);
+  return m;
+}
+function cos(a, b){
+  let s = 0; const [x, y] = a.size < b.size ? [a, b] : [b, a];
+  for (const [k, v] of x){ const o = y.get(k); if (o) s += v * o; }
+  return s;
+}
+const normTitle = t => (t || '').replace(/^\[[^\]]*\]\s*/, '').replace(/[^가-힣a-zA-Z0-9]/g, '');
+function markReEdits(list){
+  const asc = [...list].sort((a, b) => a.t - b.t);
+  const vecs = asc.map(a => bigramVec(a.title + ' ' + a.body));
+  for (let i = 0; i < asc.length; i++){
+    const a = asc[i];
+    delete a.re; delete a.src;
+    for (let j = i - 1; j >= 0 && a.t - asc[j].t < RE_WINDOW; j--){
+      const b = asc[j];
+      const sameTitle = normTitle(a.title) && normTitle(a.title) === normTitle(b.title);
+      const otherProg = !a.progs.some(p => b.progs.includes(p));
+      if (sameTitle || (otherProg && cos(vecs[i], vecs[j]) >= RE_SIM)){ a.re = 1; a.src = b.id; break; }
+    }
+  }
+}
+
 async function main(){
   let db = {};
   try { db = JSON.parse(await fs.readFile(FILE, 'utf8')).articles || {}; } catch {}
@@ -159,9 +191,12 @@ async function main(){
     } catch (e){ console.warn('기사 실패', id, e.message); }
   }
 
-  // 3) 오래된 기사 정리 후 저장
+  // 3) 오래된 기사 정리
   for (const id in db) if (now - db[id].t > KEEP_DAYS * DAY) delete db[id];
   const list = Object.values(db).sort((a, b) => b.t - a.t);
+
+  // 4) 재편집 판별: 36시간 안에 다른 프로그램으로 먼저 나간 기사와 내용이 거의 같으면 재편집
+  markReEdits(list);
   await fs.mkdir(new URL('../data/', import.meta.url), { recursive: true });
   await fs.writeFile(FILE, JSON.stringify({ updated: now, articles: Object.fromEntries(list.map(a => [a.id, a])) }));
   const noCredit = list.filter(a => !a.editors.length).length;

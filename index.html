@@ -7,7 +7,7 @@
 <style>
   :root{
     --bg:#0f1218; --card:#181d26; --line:#2a3140; --text:#e8ecf3; --sub:#8f9bb0;
-    --accent:#3d8bfd; --accent2:#22c39a; --warn:#f0a030;
+    --accent:#3d8bfd; --accent2:#22c39a; --warn:#f0a030; --re:#5a6b8c;
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);
@@ -36,18 +36,25 @@
   .btn.small{padding:7px 10px;font-size:13px}
   .btn:disabled{opacity:.5}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
-  .summary{font-size:13px;color:var(--sub);margin:4px 2px 10px}
+  .summary{font-size:13px;color:var(--sub);margin:4px 2px 10px;line-height:1.5}
   .row{padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
   .row:last-child{border-bottom:0}
+  .row.dim{opacity:.45}
   .rowhead{display:flex;align-items:center;gap:10px}
   .name{width:64px;white-space:nowrap;font-weight:600;flex-shrink:0}
-  .barwrap{flex:1;height:10px;background:#232a37;border-radius:6px;overflow:hidden}
-  .bar{height:100%;background:var(--accent);border-radius:6px}
-  .num{width:44px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .barwrap{flex:1;height:10px;background:#232a37;border-radius:6px;overflow:hidden;display:flex}
+  .bar{height:100%;background:var(--accent)}
+  .bar.re{background:var(--re)}
+  .num{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .num small{color:var(--sub);font-weight:500}
   .tag{display:inline-block;white-space:nowrap;font-size:11px;padding:2px 6px;border-radius:6px;background:#1f3b2f;color:var(--accent2);margin-left:6px;font-weight:500}
   .tag.f{background:none;border:1px solid currentColor;margin-left:4px}
+  .tag.f.guess{border-style:dashed}
   .tag.g{background:#232a37;color:var(--sub);margin-left:4px}
+  .tag.s{background:#1d2a44;color:#9cc0ff;margin-left:4px}
+  .tag.off{background:#3a2323;color:#f0a0a0;margin-left:4px}
   .tag.p{background:#232a37;color:#b9c3d6;margin:0 4px 0 0}
+  .tag.r{background:#2a2f3d;color:#a8b4cc;margin:0 4px 0 0}
   .fieldbox{font-size:14px;margin-bottom:10px;line-height:1.5}
   .fieldbox b{font-size:16px}
   .detail{display:none;margin:8px 0 2px 0;font-size:13px}
@@ -63,10 +70,20 @@
   .fit{display:flex;align-items:center;gap:10px}
   .fit .pct{width:48px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
   .fit .bar{background:var(--accent2)}
-  .meta{font-size:12px;color:var(--sub);margin-top:4px;padding-left:74px}
+  .meta{font-size:12px;color:var(--sub);margin-top:4px;padding-left:74px;line-height:1.7}
   .meta b{color:var(--text);font-weight:600}
+  .group-title{font-size:12px;color:var(--sub);margin:4px 4px 0}
   .empty{color:var(--sub);text-align:center;padding:30px 10px;font-size:14px;line-height:1.6}
   .warnbox{background:#2c2312;border:1px solid #5a4316;color:#f3d39a;border-radius:10px;padding:10px;font-size:13px;margin-bottom:10px;line-height:1.5}
+  .abtn{margin-left:auto;background:#1d2a44;color:#9cc0ff;border:1px solid #2f4570;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0}
+  .abtn:active{background:#2f4570}
+  .tag.a{background:#3b2f12;color:#ffd27a;margin-left:4px}
+  .alist .arow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .alist .arow:last-child{border-bottom:0}
+  .alist .arow .x{margin-left:auto;background:none;border:0;color:var(--sub);font-size:16px;cursor:pointer;padding:0 4px}
+  .alist .done{color:var(--accent2);font-size:11px}
+  .legend{display:inline-flex;align-items:center;gap:4px;margin-right:8px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
 </style>
 </head>
 <body>
@@ -129,6 +146,16 @@
       <button class="btn small ghost" id="clearArticle">지우기</button>
     </div>
     <textarea id="article" placeholder="새 아이템 기사 내용을 붙여넣으세요. 제목만 넣어도 됩니다."></textarea>
+    <div class="card alist" id="assignCard" style="display:none;margin-top:10px"></div>
+    <label>방송 프로그램</label>
+    <div class="seg" id="fitProgSeg">
+      <button data-g="" class="on">근무자 전체</button>
+      <button data-g="모닝와이드">모닝와이드</button>
+      <button data-g="오뉴스">오뉴스</button>
+      <button data-g="8뉴스">8뉴스</button>
+      <button data-g="나이트라인">나이트라인</button>
+      <button data-g="D리포트">D리포트</button>
+    </div>
     <label>기사 분야</label>
     <div class="seg" id="fitFieldSeg">
       <button data-f="" class="on">자동 판별</button>
@@ -139,7 +166,7 @@
       <button data-f="스포츠">스포츠</button>
     </div>
     <button class="btn" id="fitBtn" style="width:100%">적합도 보기</button>
-    <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>. 분야는 기사 키워드와, 비슷한 과거 기사들의 홈페이지 분야로 판별해요. 틀리면 위에서 직접 고르세요. 경험은 실력 점수가 아니라 최근 비슷한 기사를 편집했는지입니다.</div>
+    <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>. 프로그램을 고르면 그 시간대 근무조만 추천하고, 휴무·데스크·인제스트는 빠집니다.</div>
     <div id="fitResult" style="margin-top:12px"></div>
   </section>
 
@@ -160,9 +187,16 @@
 
   <!-- 설정 -->
   <section id="tab-set">
-    <label for="roster">팀원 명단</label>
-    <textarea id="roster" style="min-height:260px" placeholder="이름, 조, 분야&#10;홍길동, 1조, 사회&#10;..."></textarea>
-    <div class="hint">명단은 이 브라우저에만 저장되고 공개 페이지에는 올라가지 않아요. 형식은 <b>이름, 조, 분야</b>이고 분야는 정치·국제·경제·사회·스포츠 중 하나. 표기가 여러 가지인 사람은 <b>이름, 조, 분야 = 별칭1, 별칭2</b>. 비워두면 크레딧에 나온 모든 이름을 집계합니다.</div>
+    <label for="sheetUrl">근무표 (구글 시트 주소)</label>
+    <input id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/...">
+    <div class="hint" id="sheetInfo">오늘 근무자·휴무·데스크를 여기서 읽어요. 시트는 "링크가 있는 사용자 보기"로 공유돼 있어야 합니다.</div>
+
+    <label for="roster">2027년 담당 분야 명단</label>
+    <textarea id="roster" style="min-height:240px" placeholder="이름, 분야&#10;홍길동, 사회&#10;..."></textarea>
+    <div class="hint">형식은 <b>이름, 분야</b> (분야: 정치·국제·경제·사회·스포츠). 표기가 여러 가지면 <b>이름, 분야 = 별칭1, 별칭2</b>. <b>2026년 12월 31일까지는 최근 3개월 크레딧으로 분야를 자동 추정</b>하고(점선 표시), 1월 1일부터 이 명단의 분야를 씁니다. 조와 역할은 근무표에서 읽어요.</div>
+
+    <label>배정 기록</label>
+    <div class="hint" id="teamInfo" style="margin-top:0"></div>
 
     <label for="days">배정 추천 비교 기간</label>
     <select id="days">
@@ -172,10 +206,10 @@
     </select>
 
     <button class="btn" id="saveBtn" style="width:100%;margin-top:16px">저장</button>
-    <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">🔗 명단 포함 공유 링크</button>
-    <div class="hint">받은 사람이 링크를 열면 명단이 자동으로 들어가요. 명단은 링크 안에만 담기고 서버로 전송되지 않지만, 링크를 가진 사람은 명단을 볼 수 있으니 팀 안에서만 공유하세요.</div>
+    <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">🔗 데스크용 공유 링크</button>
+    <div class="hint">명단·근무표 주소가 링크 안에 담겨 받은 사람에게 자동으로 적용돼요. 서버로 전송되지 않지만 링크를 가진 사람은 볼 수 있으니 데스크·조장에게만 보내세요.</div>
     <div class="hint" id="dataInfo" style="margin-top:12px"></div>
-    <div class="hint">직전 3개월까지 보관합니다. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 30분마다 자동으로 모읍니다. 같은 기사가 여러 프로그램에 나가면 한 번만 셉니다.</div>
+    <div class="hint">직전 3개월까지 보관합니다. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 30분마다 자동으로 모읍니다. 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사는 <b>재편집</b>으로 따로 셉니다.</div>
   </section>
 </main>
 
@@ -183,34 +217,31 @@
 /* ================= 순수 로직 ================= */
 const KST = 9 * 3600 * 1000;
 const DAY = 86400 * 1000;
-const PROGRAMS = ['모닝와이드', '오뉴스', '8뉴스', '나이트라인', 'D리포트'];
+const FIELD_SWITCH = Date.parse('2027-01-01T00:00:00+09:00');  // 이날부터 명단의 분야 사용
+const ISSUE_END = FIELD_SWITCH;                                  // 이슈편집은 2026년까지
+// 배정 기록 저장소 (공개 키. 실제 읽기·쓰기는 데스크용 링크의 팀 키가 있어야 가능)
+const SB_URL = 'https://dhdmynqrbtiqbvmrvflz.supabase.co';
+const SB_KEY = 'sb_publishable_ioOTpxXCCmi9dN83WMlKJw_8kjCJ8_t';
 const PROG_SHORT = { '모닝와이드': '모닝', '오뉴스': '오뉴스', '8뉴스': '8뉴스', '나이트라인': '나이트', 'D리포트': 'D' };
+const SHIFT_LABEL = { '일근': '일근 09', '일근11': '일근 11', '이슈': '이슈편집', '오출': '오출 14', '야근': '야근', '휴무': '휴무', '교육': '교육·파견', '데스크': '데스크' };
+const WORKING = ['일근', '일근11', '이슈', '오출', '야근'];
 
 function kstDayStart(ms){ return Math.floor((ms + KST) / DAY) * DAY - KST; }
-
 function periodStart(p, now){
   const today = kstDayStart(now);
   if (p === 'today') return today;
   if (p === 'd7') return today - 6 * DAY;
-  if (p === 'week'){
-    const dow = new Date(today + KST).getUTCDay();
-    return today - ((dow + 6) % 7) * DAY;
-  }
-  if (p === 'month'){
-    const d = new Date(now + KST);
-    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - KST;
-  }
+  if (p === 'week'){ const dow = new Date(today + KST).getUTCDay(); return today - ((dow + 6) % 7) * DAY; }
+  if (p === 'month'){ const d = new Date(now + KST); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - KST; }
   if (p === 'd30') return today - 29 * DAY;
   return 0;
 }
-
 function fmtDate(ms){
-  const d = new Date(ms + KST);
-  const p = n => String(n).padStart(2, '0');
+  const d = new Date(ms + KST), p = n => String(n).padStart(2, '0');
   return `${p(d.getUTCMonth()+1)}.${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
-/* ---- 담당 분야 ---- */
+/* ---- 분야 ---- */
 const FIELDS = {
   '정치': { label: '대통령실·국회', color: '#2f86d6', kw: ['대통령실','대통령','용산','국회','여야','의원','국회의원','민주당','국민의힘','정당','원내대표','당대표','외교','외교부','장관','총리','국무회의','행정','정부','지자체','도지사','시장','구청장','선거','국정','비서실장','대변인','법안','탄핵','개헌','예산안','본회의','국정감사','청문회'] },
   '국제': { label: '국제·안보', color: '#7a3fc0', kw: ['합참','합동참모본부','육군','해군','공군','국방','국방부','군사','북한','미사일','김정은','특파원','미국','중국','일본','러시아','우크라이나','중남미','아시아','유럽','중동','아프리카','트럼프','백악관','시진핑','전쟁','이스라엘','가자','이란','유엔','나토','정상회담','관세'] },
@@ -219,12 +250,11 @@ const FIELDS = {
   '스포츠': { label: '스포츠', color: '#2a6b2a', kw: ['축구','야구','농구','배구','골프','손흥민','리그','월드컵','올림픽','아시안게임','선수','국가대표','대표팀','프로야구','KBO','메달','우승','감독','경기','득점','홈런'] }
 };
 const FIELD_KEYS = Object.keys(FIELDS);
-// 홈페이지 분야 → 편집팀 담당 분야
 const CATE_FIELD = { '정치': '정치', '국제': '국제', '북한': '국제', '경제': '경제', '문화': '경제', '연예': '경제',
   '생활·문화': '경제', '과학': '경제', 'IT·과학': '경제', '사회': '사회', '스포츠': '스포츠' };
 function cateField(c){ return CATE_FIELD[c] || null; }
 
-// 명단: "이름, 조, 분야 = 별칭1, 별칭2"  (# 주석)
+// 명단: "이름, 분야 = 별칭"  (예전 형식 "이름, 조, 분야"도 읽음)
 function parseRoster(text){
   const members = [], alias = {}, info = {};
   for (const line of (text || '').split('\n')){
@@ -235,20 +265,39 @@ function parseRoster(text){
     if (!name) continue;
     if (!members.includes(name)) members.push(name);
     alias[name] = name;
-    const field = FIELD_KEYS.find(k => (parts[2] || '').includes(k) || (parts[2] || '') === FIELDS[k].label) || null;
-    info[name] = { group: parts[1] || '', field };
+    const tail = parts.slice(1).join(' ');
+    const field = FIELD_KEYS.find(k => tail.includes(k) || tail.includes(FIELDS[k].label)) || null;
+    info[name] = { field };
     if (rest) rest.split(/[,，]/).map(a => a.replace(/\s/g, '')).filter(Boolean).forEach(a => alias[a] = name);
   }
   return { members, alias, info };
 }
-
 function canon(name, roster){
   if (!roster.members.length) return name;
   return roster.alias[name] || null;
 }
 
-function inProg(v, g){ return !g || v.progs.includes(g); }
+// 최근 크레딧(신규만)으로 각자 많이 한 분야 추정
+function inferFields(items, roster, from){
+  const cnt = {};
+  for (const v of items){
+    if (v.t < from || v.re) continue;
+    const f = cateField(v.cate); if (!f) continue;
+    for (const e of v.editors){
+      const c = canon(e, roster) || e;
+      (cnt[c] = cnt[c] || {})[f] = (cnt[c][f] || 0) + 1;
+    }
+  }
+  const out = {};
+  for (const [name, m] of Object.entries(cnt)){
+    const tot = Object.values(m).reduce((a, b) => a + b, 0);
+    const [best, n] = Object.entries(m).sort((a, b) => b[1] - a[1])[0];
+    if (tot >= 5 && n / tot >= 0.35) out[name] = { field: best, share: n / tot };
+  }
+  return out;
+}
 
+function inProg(v, g){ return !g || v.progs.includes(g); }
 function countBy(items, roster, from, to, prog){
   const map = new Map();
   for (const m of roster.members) map.set(m, []);
@@ -260,14 +309,17 @@ function countBy(items, roster, from, to, prog){
       map.get(c).push(v);
     }
   }
-  const rows = [...map.entries()].map(([name, items]) => ({ name, items: items.sort((a, b) => b.t - a.t), n: items.length }));
-  rows.sort((a, b) => a.n - b.n || a.name.localeCompare(b.name, 'ko'));
+  const rows = [...map.entries()].map(([name, list]) => {
+    list.sort((a, b) => b.t - a.t);
+    const r = list.filter(v => v.re).length;
+    return { name, items: list, n: list.length - r, r };
+  });
+  rows.sort((a, b) => a.n - b.n || a.r - b.r || a.name.localeCompare(b.name, 'ko'));
   return rows;
 }
 
 function classifyField(text){
-  const t = text || '';
-  const score = {}, hits = {};
+  const t = text || '', score = {}, hits = {};
   for (const k of FIELD_KEYS){
     score[k] = 0; hits[k] = [];
     for (const w of FIELDS[k].kw){
@@ -277,16 +329,14 @@ function classifyField(text){
     }
   }
   const total = FIELD_KEYS.reduce((a, k) => a + score[k], 0);
-  const prob = {};
-  FIELD_KEYS.forEach(k => prob[k] = total ? score[k] / total : 0);
+  const prob = {}; FIELD_KEYS.forEach(k => prob[k] = total ? score[k] / total : 0);
   return { prob, total, hits };
 }
 
-/* ---- 유사도 (단어 + 글자 2-gram TF-IDF) ---- */
+/* ---- 유사도 ---- */
 function tokenize(text){
   const words = (text || '').toLowerCase().replace(/[^가-힣a-z0-9]+/g, ' ').split(' ');
-  const tf = new Map();
-  const add = k => tf.set(k, (tf.get(k) || 0) + 1);
+  const tf = new Map(), add = k => tf.set(k, (tf.get(k) || 0) + 1);
   for (const w of words){
     if (w.length < 2 || /^\d+$/.test(w)) continue;
     add('w' + w);
@@ -296,48 +346,32 @@ function tokenize(text){
 }
 function toVec(tf, idf){
   const v = new Map(); let norm = 0;
-  for (const [k, c] of tf){
-    const w = (1 + Math.log(c)) * (idf.get(k) || 0);
-    if (w <= 0) continue;
-    v.set(k, w); norm += w * w;
-  }
+  for (const [k, c] of tf){ const w = (1 + Math.log(c)) * (idf.get(k) || 0); if (w <= 0) continue; v.set(k, w); norm += w * w; }
   norm = Math.sqrt(norm) || 1;
   for (const [k, w] of v) v.set(k, w / norm);
   return v;
 }
 function cosine(q, d){
-  let s = 0;
-  const [small, big] = q.size < d.size ? [q, d] : [d, q];
+  let s = 0; const [small, big] = q.size < d.size ? [q, d] : [d, q];
   for (const [k, w] of small){ const o = big.get(k); if (o) s += w * o; }
   return s;
 }
 function buildIndex(items){
   const docs = items.filter(v => v.title);
   const df = new Map(), tfs = [];
-  for (const v of docs){
-    const tf = tokenize(v.title + '\n' + v.title + '\n' + v.body);
-    tfs.push(tf);
-    for (const k of tf.keys()) df.set(k, (df.get(k) || 0) + 1);
-  }
+  for (const v of docs){ const tf = tokenize(v.title + '\n' + v.title + '\n' + v.body); tfs.push(tf); for (const k of tf.keys()) df.set(k, (df.get(k) || 0) + 1); }
   const N = docs.length, idf = new Map();
   for (const [k, n] of df) idf.set(k, Math.log((N + 1) / (n + 0.5)));
   return { docs, vecs: tfs.map(tf => toVec(tf, idf)), idf, N };
 }
-
-// 편집자별 경험 점수(가장 비슷한 3건 평균) + 비슷한 기사들의 분야 분포
 function similarity(index, text, roster, topK = 3){
   const q = toVec(tokenize(text), index.idf);
-  const per = new Map();
-  for (const m of roster.members) per.set(m, []);
+  const per = new Map(); for (const m of roster.members) per.set(m, []);
   const sims = [];
   index.docs.forEach((v, i) => {
     const s = cosine(q, index.vecs[i]);
     sims.push({ s, v });
-    for (const e of v.editors){
-      const c = canon(e, roster); if (!c) continue;
-      if (!per.has(c)) per.set(c, []);
-      per.get(c).push({ s, v });
-    }
+    for (const e of v.editors){ const c = canon(e, roster); if (!c) continue; if (!per.has(c)) per.set(c, []); per.get(c).push({ s, v }); }
   });
   const rows = [...per.entries()].map(([name, arr]) => {
     arr.sort((a, b) => b.s - a.s);
@@ -346,38 +380,30 @@ function similarity(index, text, roster, topK = 3){
   });
   const max = Math.max(0, ...rows.map(r => r.raw));
   rows.forEach(r => r.pct = max > 0 ? Math.round(r.raw / max * 100) : 0);
-  // 가장 비슷한 기사 15건의 홈페이지 분야로 분야 추정
   sims.sort((a, b) => b.s - a.s);
   const cateProb = {}; let tot = 0;
-  for (const x of sims.slice(0, 15)){
-    const f = cateField(x.v.cate); if (!f || x.s < 0.03) continue;
-    cateProb[f] = (cateProb[f] || 0) + x.s; tot += x.s;
-  }
+  for (const x of sims.slice(0, 15)){ const f = cateField(x.v.cate); if (!f || x.s < 0.03) continue; cateProb[f] = (cateProb[f] || 0) + x.s; tot += x.s; }
   for (const k in cateProb) cateProb[k] /= tot || 1;
   return { rows, max, cateProb: tot ? cateProb : null };
 }
-
 const W_FIELD = 0.6, W_EXP = 0.4;
-function recommend(index, text, roster, fieldOverride){
+// fieldOf(name) → 그 사람의 담당 분야
+function recommend(index, text, roster, fieldOverride, fieldOf){
   const sim = index ? similarity(index, text, roster)
                     : { rows: roster.members.map(name => ({ name, raw: 0, pct: 0, similar: [] })), max: 0, cateProb: null };
-  const info = roster.info || {};
   let prob = {}, best = null, hits = [], source = 'none';
-  if (fieldOverride && FIELDS[fieldOverride]){
-    prob = { [fieldOverride]: 1 }; best = fieldOverride; source = 'manual';
-  } else {
-    const kw = classifyField(text);
-    const kwProb = kw.total ? kw.prob : null;
-    if (kwProb && sim.cateProb){
-      FIELD_KEYS.forEach(k => prob[k] = 0.5 * (kwProb[k] || 0) + 0.5 * (sim.cateProb[k] || 0)); source = 'both';
-    } else if (kwProb){ prob = kwProb; source = 'keyword'; }
+  if (fieldOverride && FIELDS[fieldOverride]){ prob = { [fieldOverride]: 1 }; best = fieldOverride; source = 'manual'; }
+  else {
+    const kw = classifyField(text), kwProb = kw.total ? kw.prob : null;
+    if (kwProb && sim.cateProb){ FIELD_KEYS.forEach(k => prob[k] = 0.5 * (kwProb[k] || 0) + 0.5 * (sim.cateProb[k] || 0)); source = 'both'; }
+    else if (kwProb){ prob = kwProb; source = 'keyword'; }
     else if (sim.cateProb){ prob = sim.cateProb; source = 'similar'; }
     const keys = Object.keys(prob).filter(k => prob[k] > 0);
     if (keys.length){ best = keys.reduce((a, b) => prob[b] > prob[a] ? b : a); hits = kw.hits[best] || []; }
   }
   const maxP = Math.max(0, ...Object.values(prob));
   const rows = sim.rows.map(r => {
-    const f = info[r.name] ? info[r.name].field : null;
+    const f = fieldOf(r.name);
     const fieldMatch = f && maxP > 0 ? (prob[f] || 0) / maxP : 0;
     const final = best ? W_FIELD * fieldMatch + W_EXP * r.pct / 100 : r.pct / 100;
     return { ...r, field: f, expPct: r.pct, score: Math.round(final * 100) };
@@ -386,8 +412,127 @@ function recommend(index, text, roster, fieldOverride){
   return { rows, best, prob, hits, source, expMax: sim.max };
 }
 
+/* ---- 근무표 (구글 시트) ---- */
+function parseCSV(text){
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){
+      if (c === '"'){ if (text[i + 1] === '"'){ cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ','){ row.push(cell); cell = ''; }
+    else if (c === '\n'){ row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+function shiftOfLabel(l){
+  l = (l || '').replace(/\s/g, '');
+  if (!l) return null;
+  if (/인원|총|비고/.test(l)) return 'skip';
+  if (l.includes('이슈')) return '이슈';
+  if (l.includes('일근')) return /11/.test(l) ? '일근11' : '일근';
+  if (l.includes('오출')) return '오출';
+  if (l.includes('야근')) return '야근';
+  if (/휴가|휴무|OFF/i.test(l)) return '휴무';
+  if (/교육|파견|출장/.test(l)) return '교육';
+  if (l.includes('데스크')) return '데스크';
+  return null;
+}
+// 이름 목록 문자열 → 이름 배열 ("남 일 박춘배" 처럼 한 글자씩 띄운 이름은 붙임)
+function splitNames(s){
+  const toks = (s || '').replace(/\([^)]*\)/g, ' ').replace(/[^가-힣\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < toks.length; i++){
+    if (toks[i].length === 1 && toks[i + 1] && toks[i + 1].length === 1){ out.push(toks[i] + toks[i + 1]); i++; }
+    else if (toks[i].length >= 2) out.push(toks[i]);
+  }
+  return out;
+}
+// 시트 한 달 치 → { days: {일: {name: shift}}, groups: {name: '1조'}, roles: {name: '데스크'|'인제스트'|'팀장'} }
+function parseSchedule(rows, year, month){
+  let hdr = -1;
+  for (let i = 0; i < Math.min(rows.length, 15); i++){
+    if (rows[i].some(c => /일근/.test(c)) && rows[i].some(c => /야근/.test(c))){ hdr = i; break; }
+  }
+  if (hdr < 0) throw new Error('근무표 제목 줄을 찾지 못했어요');
+  // 병합 칸은 첫 칸에만 글자가 있으므로 오른쪽으로 이어 붙임
+  const colShift = []; let cur = null;
+  rows[hdr].forEach((c, j) => { const s = shiftOfLabel(c); if (c.trim()) cur = s; colShift[j] = cur; });
+  const dayCol = rows[hdr].findIndex(c => c.replace(/\s/g, '') === '일');
+  const dowCol = rows[hdr].findIndex(c => /^요/.test(c.replace(/\s/g, '')));
+  const groupCol = rows[hdr].findIndex(c => c.replace(/\s/g, '') === '조');
+  if (dayCol < 0 || dowCol < 0) throw new Error('날짜 칸을 찾지 못했어요');
+  const days = {}, desks = {}; let prev = 0, mo = month, yr = year;
+  for (let i = hdr + 1; i < rows.length; i++){
+    const r = rows[i], d = parseInt(r[dayCol], 10);
+    if (!(d >= 1 && d <= 31) || !/^[월화수목금토일]/.test((r[dowCol] || '').trim())) continue;
+    if (d < prev){ mo++; if (mo > 12){ mo = 1; yr++; } }   // 다음 달 1일이 이어지는 경우
+    prev = d;
+    const key = `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const map = {}, desk = [];
+    r.forEach((c, j) => {
+      const sh = colShift[j];
+      if (!sh || sh === 'skip' || j === dayCol || j === dowCol || j === groupCol) return;
+      for (const n of splitNames(c)){
+        if (sh === '데스크'){ desk.push(n); continue; }   // 주말엔 조장이 근무조와 데스크를 겸함
+        if (!map[n]) map[n] = sh;
+      }
+    });
+    for (const n of desk) if (!map[n]) map[n] = '데스크';
+    days[key] = map; desks[key] = desk;
+  }
+  // 아래쪽 메모: "1조 : 남 일 박춘배 ..." / "팀장 : 이재성 / 데스크 : 박진훈 / 인제스트 : 최은진 채철호"
+  const groups = {}, roles = {};
+  for (const r of rows) for (const c of r){
+    const t = (c || '').trim(); if (!t || t.length > 200) continue;
+    const g = t.match(/^([1-9]조|스포츠)\s*[:：]\s*(.+)$/);
+    if (g) splitNames(g[2]).forEach(n => groups[n] = groups[n] || g[1]);
+    const re = /(팀장|데스크|인제스트)\s*[:：]\s*([^/:：]+)/g; let m;
+    if (/팀장|인제스트/.test(t)) while ((m = re.exec(t))) splitNames(m[2]).forEach(n => roles[n] = m[1]);
+  }
+  return { days, desks, groups, roles };
+}
+function sheetIdFrom(url){ const m = String(url || '').match(/\/d\/([\w-]{20,})/); return m ? m[1] : (/^[\w-]{20,}$/.test(url) ? url : ''); }
+
+// 프로그램별 배정 가능한 근무조
+function eligibleShifts(prog, now){
+  const issue = now < ISSUE_END ? ['이슈'] : [];
+  if (prog === '모닝와이드') return ['야근'];
+  if (prog === '오뉴스') return ['일근', '일근11', ...issue];
+  if (prog === '8뉴스') return ['일근', '일근11', '오출', '야근', ...issue];
+  if (prog === '나이트라인') return ['야근'];
+  return WORKING;   // D리포트, 근무자 전체
+}
+
+// 배정 기록과 방송 후 크레딧 맞추기: 배정 이후 같은 사람이 비슷한 제목으로 크레딧에 오르면 완료
+function bigrams(t){
+  const m = new Map();
+  for (const w of (t || '').toLowerCase().replace(/[^가-힣a-z0-9]+/g, ' ').split(' '))
+    for (let i = 0; i < w.length - 1; i++){ const k = w.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); }
+  let n = 0; for (const v of m.values()) n += v * v; n = Math.sqrt(n) || 1;
+  for (const [k, v] of m) m.set(k, v / n);
+  return m;
+}
+function matchAssigns(assigns, items, roster){
+  for (const a of assigns){
+    a.done = null;
+    const av = bigrams(a.title);
+    for (const v of items){
+      if (v.t < a.t - 3600e3 || v.t > a.t + 2 * DAY) continue;
+      if (!v.editors.some(e => (canon(e, roster) || e) === a.editor)) continue;
+      if (!a.title || cosine(av, bigrams(v.title + ' ' + v.body)) >= 0.25){ a.done = v; break; }
+    }
+  }
+  return assigns;
+}
+
 if (typeof module !== 'undefined') module.exports = {
-  parseRoster, countBy, buildIndex, similarity, recommend, classifyField, periodStart, cateField, FIELDS
+  matchAssigns,
+  parseRoster, countBy, buildIndex, similarity, recommend, classifyField, periodStart, cateField, inferFields,
+  parseCSV, parseSchedule, splitNames, eligibleShifts, FIELDS
 };
 
 /* ================= 화면 ================= */
@@ -398,11 +543,30 @@ if (typeof document !== 'undefined') (function(){
     get(k, d){ try { const v = localStorage.getItem('es_' + k); return v === null ? d : v; } catch(e){ return d; } },
     set(k, v){ try { localStorage.setItem('es_' + k, v); } catch(e){} }
   };
+  const ymd = ms => new Date(ms + KST).toISOString().slice(0, 10);
+  const fromYmd = str => Date.parse(str + 'T00:00:00+09:00');
 
   let items = [], updated = 0, index = null, roster = parseRoster(LS.get('roster', ''));
-  let period = 'd7', prog = '', field = '', fitField = '', loading = false;
+  let inferred = {}, sched = null, schedMsg = '';
+  let teamKey = LS.get('team', ''), assigns = [];
+  let period = 'd7', prog = '', field = '', fitField = '', fitProg = '', loading = false;
   const status = t => $('#status').textContent = t;
 
+  const fieldInfo = name => {
+    if (Date.now() >= FIELD_SWITCH) return roster.info[name] && roster.info[name].field ? { field: roster.info[name].field, guess: false } : null;
+    return inferred[name] ? { field: inferred[name].field, guess: true } : null;
+  };
+  const fieldOf = name => { const f = fieldInfo(name); return f ? f.field : null; };
+  const todayKey = () => ymd(Date.now());
+  const shiftOf = name => sched && sched.days[todayKey()] ? sched.days[todayKey()][name] || null : undefined;
+  const roleOf = name => {
+    if (!sched) return null;
+    if (sched.roles[name]) return sched.roles[name];
+    if ((sched.desks[todayKey()] || []).includes(name)) return '오늘 데스크';
+    return null;
+  };
+
+  /* ---- 탭·버튼 ---- */
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
     document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
     document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
@@ -414,13 +578,7 @@ if (typeof document !== 'undefined') (function(){
       cb(b.dataset[key]);
     });
   }
-  const ymd = ms => { const d = new Date(ms + KST); return d.toISOString().slice(0, 10); };
-  const fromYmd = str => Date.parse(str + 'T00:00:00+09:00');
-  // 고를 수 있는 기간: 직전 3개월 ~ 오늘
-  function minDay(){
-    const d = new Date(Date.now() + KST);
-    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 3, d.getUTCDate()) - KST;
-  }
+  function minDay(){ const d = new Date(Date.now() + KST); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 3, d.getUTCDate()) - KST; }
   function setDateLimits(){
     const lo = ymd(minDay()), hi = ymd(Date.now());
     for (const el of [$('#fromDate'), $('#toDate')]){
@@ -441,7 +599,7 @@ if (typeof document !== 'undefined') (function(){
     if (isNaN(b)) b = kstDayStart(now);
     if (a > b) [a, b] = [b, a];
     a = Math.max(a, minDay()); b = Math.min(b, kstDayStart(now));
-    return [a, b + DAY];   // 끝 날짜 하루 전체 포함
+    return [a, b + DAY];
   }
   seg('#periodSeg', 'p', v => {
     period = v;
@@ -454,53 +612,113 @@ if (typeof document !== 'undefined') (function(){
   seg('#progSeg', 'g', v => { prog = v; renderStats(); });
   seg('#fieldSeg', 'f', v => { field = v; renderStats(); });
   seg('#fitFieldSeg', 'f', v => { fitField = v; if ($('#article').value.trim()) renderFit(); });
+  seg('#fitProgSeg', 'g', v => { fitProg = v; if ($('#article').value.trim()) renderFit(); });
 
   $('#roster').value = LS.get('roster', '');
+  $('#sheetUrl').value = LS.get('sheet', '');
   $('#days').value = LS.get('days', '60');
   $('#saveBtn').onclick = () => {
     LS.set('roster', $('#roster').value);
+    LS.set('sheet', $('#sheetUrl').value.trim());
     LS.set('days', $('#days').value);
     roster = parseRoster($('#roster').value);
     index = null;
-    renderAll();
-    status(`저장했습니다. 팀원 ${roster.members.length}명`);
+    recompute(); renderAll();
+    loadSchedule();
+    status(`저장했습니다. 명단 ${roster.members.length}명`);
   };
-  $('#syncBtn').onclick = () => load();
+  $('#syncBtn').onclick = () => { load(); loadSchedule(); };
 
-  /* ---- 명단 공유 링크: 주소 # 뒤에 명단을 담음 (서버로 전송 안 됨) ---- */
+  /* ---- 공유 링크: # 뒤에 명단·근무표 주소를 담음 (서버로 전송 안 됨) ---- */
   const b64enc = str => { const b = new TextEncoder().encode(str); let s = ''; b.forEach(c => s += String.fromCharCode(c));
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const b64dec = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
     return new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))); };
-
   $('#shareBtn').onclick = async () => {
-    const text = $('#roster').value.trim();
-    if (!text){ status('명단이 비어 있어요. 먼저 명단을 넣고 저장하세요.'); return; }
-    const url = location.origin + location.pathname + '#r=' + b64enc(text);
+    const payload = { r: LS.get('roster', ''), s: LS.get('sheet', ''), k: LS.get('team', '') };
+    if (!payload.r.trim() && !payload.s){ status('명단이나 근무표 주소를 먼저 저장하세요.'); return; }
+    const url = location.origin + location.pathname + '#d=' + b64enc(JSON.stringify(payload));
     if (navigator.share){
-      try { await navigator.share({ title: '편집 배정 보드', text: '편집 배정 보드 (팀원 명단 포함)', url }); return; }
+      try { await navigator.share({ title: '편집 배정 보드 (데스크용)', url }); return; }
       catch (e){ if (e.name === 'AbortError') return; }
     }
-    try { await navigator.clipboard.writeText(url); status('공유 링크를 복사했어요. 팀 단톡방에 붙여넣으세요.'); }
+    try { await navigator.clipboard.writeText(url); status('데스크용 링크를 복사했어요.'); }
     catch (e){ prompt('아래 링크를 복사하세요', url); }
   };
-
-  (function applySharedRoster(){
-    const m = location.hash.match(/^#r=([\w-]+)/);
+  (function applyShared(){
+    const m = location.hash.match(/^#(r|d)=([\w-]+)/);
     if (!m) return;
-    history.replaceState(null, '', location.pathname);   // 주소창에서 명단 제거
-    let text;
-    try { text = b64dec(m[1]); } catch (e){ status('공유 링크의 명단을 읽지 못했어요.'); return; }
+    history.replaceState(null, '', location.pathname);
+    let p;
+    try { p = m[1] === 'r' ? { r: b64dec(m[2]) } : JSON.parse(b64dec(m[2])); }
+    catch (e){ status('공유 링크를 읽지 못했어요.'); return; }
     const cur = LS.get('roster', '');
-    if (cur.trim() === text.trim()) return;
-    const n = parseRoster(text).members.length;
-    if (cur.trim() && !confirm(`공유받은 명단(${n}명)으로 바꿀까요?\n지금 저장된 명단은 덮어씁니다.`)) return;
-    LS.set('roster', text);
-    $('#roster').value = text;
-    roster = parseRoster(text);
-    setTimeout(() => status(`공유받은 팀원 명단 ${n}명을 적용했어요.`), 1500);
+    if (p.r && cur.trim() && cur.trim() !== p.r.trim() && !confirm('공유받은 명단으로 바꿀까요?\n지금 저장된 명단은 덮어씁니다.')) p.r = null;
+    if (p.r){ LS.set('roster', p.r); $('#roster').value = p.r; roster = parseRoster(p.r); }
+    if (p.s){ LS.set('sheet', p.s); $('#sheetUrl').value = p.s; }
+    if (p.k){ LS.set('team', p.k); teamKey = p.k; }
+    setTimeout(() => status('공유받은 설정을 적용했어요.'), 1500);
   })();
 
+  /* ---- 배정 기록 ---- */
+  async function rpc(fn, args){
+    const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+      method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args)
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(j && j.message === 'invalid key' ? '팀 키가 맞지 않아요' : '저장소 응답 ' + r.status);
+    return j;
+  }
+  async function loadAssigns(){
+    if (!teamKey){ $('#teamInfo').textContent = '연결 안 됨 · 데스크용 링크로 열면 [배정] 버튼과 오늘 배정 내역이 켜져요.'; return; }
+    try {
+      const list = await rpc('edit_desk_list', { p_key: teamKey });
+      assigns = list.map(a => ({ ...a, t: Date.parse(a.created_at) }));
+      matchAssigns(assigns, items, roster);
+      $('#teamInfo').textContent = `연결됨 · 최근 7일 배정 ${assigns.length}건 (7일 지나면 자동 삭제)`;
+      renderAll();
+    } catch (e){ $('#teamInfo').textContent = '⚠ 배정 기록을 불러오지 못했어요: ' + e.message; }
+  }
+  const todayAssigns = name => {
+    const t0 = kstDayStart(Date.now());
+    return assigns.filter(a => a.t >= t0 && (!name || a.editor === name));
+  };
+  const pendingCount = name => assigns.filter(a => a.editor === name && !a.done && a.t > Date.now() - 2 * DAY).length;
+  function articleTitle(){
+    const line = ($('#article').value || '').split('\n').map(x => x.trim()).find(Boolean) || '';
+    return line.length > 60 ? line.slice(0, 60) + '…' : line;
+  }
+  async function addAssign(name){
+    if (!teamKey) return;
+    const title = articleTitle();
+    try {
+      await rpc('edit_desk_add', { p_key: teamKey, p_editor: name, p_title: title, p_prog: fitProg || '' });
+      status(`${name}에게 배정했어요${fitProg ? ' · ' + fitProg : ''}`);
+      await loadAssigns();
+    } catch (e){ status('⚠ 배정 기록 실패: ' + e.message); }
+  }
+  async function delAssign(id){
+    try { await rpc('edit_desk_del', { p_key: teamKey, p_id: id }); await loadAssigns(); status('배정을 취소했어요'); }
+    catch (e){ status('⚠ 취소 실패: ' + e.message); }
+  }
+  function renderAssignCard(){
+    const box = $('#assignCard');
+    if (!teamKey){ box.style.display = 'none'; return; }
+    const list = todayAssigns();
+    box.style.display = 'block';
+    box.innerHTML = `<div style="font-weight:600;font-size:13px;margin-bottom:4px">오늘 배정 ${list.length}건</div>` +
+      (list.length ? list.map(a => `<div class="arow">
+        <b style="white-space:nowrap">${esc(a.editor)}</b>
+        ${a.prog ? `<span class="tag p">${esc(PROG_SHORT[a.prog] || a.prog)}</span>` : ''}
+        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.title || '(제목 없음)')}</span>
+        ${a.done ? '<span class="done">방송됨</span>' : `<span class="hint" style="margin:0">${fmtDate(a.t).slice(6)}</span>`}
+        <button class="x" data-id="${esc(a.id)}" title="취소">×</button></div>`).join('')
+        : '<div class="hint" style="margin:0">아직 없어요. 추천 결과에서 [배정]을 누르면 여기에 쌓여요.</div>');
+    box.querySelectorAll('.x').forEach(b => b.onclick = () => { if (confirm('이 배정을 취소할까요?')) delAssign(b.dataset.id); });
+  }
+
+  /* ---- 데이터 ---- */
+  function recompute(){ inferred = inferFields(items, roster, Date.now() - 90 * DAY); }
   async function load(){
     if (loading) return;
     loading = true; $('#syncBtn').disabled = true; status('불러오는 중…');
@@ -511,46 +729,88 @@ if (typeof document !== 'undefined') (function(){
       items = Object.values(j.articles || {}).sort((a, b) => b.t - a.t);
       updated = j.updated || 0;
       index = null;
-      renderAll();
-      status(`데이터 ${fmtDate(updated)} 기준 · 기사 ${items.length}건 · 30분마다 자동 갱신` +
-        (roster.members.length ? '' : ' · 설정에서 팀원 명단을 넣으면 분야별 추천이 켜져요'));
+      recompute(); matchAssigns(assigns, items, roster); renderAll();
+      status(`데이터 ${fmtDate(updated)} 기준 · 기사 ${items.length}건` + (schedMsg ? ' · ' + schedMsg : ''));
     } catch (e){
       status('⚠ 데이터를 불러오지 못했어요: ' + e.message);
-    } finally {
-      loading = false; $('#syncBtn').disabled = false;
+    } finally { loading = false; $('#syncBtn').disabled = false; }
+  }
+  async function fetchMonth(id, y, m){
+    const names = [`${String(y).slice(2)}년 ${m}월 근무표`, `${y}년 ${m}월 근무표`, `${String(y).slice(2)}년 ${m}월`, `${y}년 ${m}월`];
+    for (const n of names){
+      const url = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(n)}`;
+      const r = await fetch(url);
+      if (!r.ok) continue;
+      const rows = parseCSV(await r.text());
+      // 없는 탭이면 다른 탭이 나오므로 제목의 연·월로 확인
+      const title = rows.slice(0, 8).flat().join(' ');
+      if (new RegExp(`${y}년\\s*${m}월`).test(title)) return parseSchedule(rows, y, m);
+    }
+    return null;
+  }
+  async function loadSchedule(){
+    const id = sheetIdFrom(LS.get('sheet', ''));
+    if (!id){ sched = null; schedMsg = ''; $('#sheetInfo').textContent = '근무표 주소를 넣으면 오늘 근무자·휴무·데스크를 반영해요.'; return; }
+    try {
+      const d = new Date(Date.now() + KST), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
+      const s = await fetchMonth(id, y, m);
+      if (!s) throw new Error(`${y}년 ${m}월 탭을 찾지 못했어요`);
+      sched = s;
+      const today = s.days[todayKey()] || {};
+      const working = Object.values(today).filter(x => WORKING.includes(x)).length;
+      schedMsg = `오늘 근무 ${working}명`;
+      $('#sheetInfo').textContent = `${y}년 ${m}월 근무표를 읽었어요 · 오늘 근무 ${working}명 · 데스크·인제스트·팀장 ${Object.keys(s.roles).length}명 제외`;
+      renderAll();
+      status(`데이터 ${fmtDate(updated)} 기준 · 기사 ${items.length}건 · ${schedMsg}`);
+    } catch (e){
+      sched = null; schedMsg = '';
+      $('#sheetInfo').textContent = '⚠ 근무표를 읽지 못했어요: ' + e.message + ' (시트가 링크 공유로 열려 있는지 확인하세요)';
     }
   }
 
+  /* ---- 표시 ---- */
   function itemHTML(v){
     const pg = v.progs.map(p => `<span class="tag p">${PROG_SHORT[p] || p}</span>`).join('');
     return `<a class="item" href="https://news.sbs.co.kr/news/endPage.do?news_id=${esc(v.id)}" target="_blank" rel="noopener">
       <span class="when">${fmtDate(v.t)}</span>
-      <span class="t">${pg}${esc(v.title)}</span></a>`;
+      <span class="t">${v.re ? '<span class="tag r">재편집</span>' : ''}${pg}${esc(v.title)}</span></a>`;
   }
   function tags(name){
-    const i = roster.info && roster.info[name]; if (!i) return '';
-    return (i.field ? `<span class="tag f" style="color:${FIELDS[i.field].color}">${FIELDS[i.field].label}</span>` : '') +
-           (i.group ? `<span class="tag g">${esc(i.group)}</span>` : '');
+    let h = '';
+    const ta = teamKey ? todayAssigns(name).length : 0;
+    if (ta) h += `<span class="tag a">오늘 배정 ${ta}</span>`;
+    const fi = fieldInfo(name);
+    if (fi) h += `<span class="tag f${fi.guess ? ' guess' : ''}" style="color:${FIELDS[fi.field].color}" title="${fi.guess ? '최근 크레딧으로 추정' : ''}">${FIELDS[fi.field].label}</span>`;
+    if (sched){
+      if (sched.groups[name]) h += `<span class="tag g">${esc(sched.groups[name])}</span>`;
+      const role = roleOf(name), sh = shiftOf(name);
+      if (role) h += `<span class="tag g">${esc(role)}</span>`;
+      else if (sh && WORKING.includes(sh)) h += `<span class="tag s">오늘 ${SHIFT_LABEL[sh]}</span>`;
+      else if (sh) h += `<span class="tag off">오늘 ${SHIFT_LABEL[sh]}</span>`;
+    }
+    return h;
   }
   function bindRows(box){ box.querySelectorAll('.row').forEach(el => el.querySelector('.rowhead').onclick = () => el.classList.toggle('open')); }
 
   function renderStats(){
     const [from, to] = range();
     let rows = countBy(items, roster, from, to, prog);
-    if (field) rows = rows.filter(r => roster.info[r.name] && roster.info[r.name].field === field);
-    const total = rows.reduce((a, r) => a + r.n, 0);
-    const max = Math.max(1, ...rows.map(r => r.n));
+    if (field) rows = rows.filter(r => fieldOf(r.name) === field);
+    if (sched) rows.sort((a, b) => (roleOf(a.name) ? 1 : 0) - (roleOf(b.name) ? 1 : 0));   // 데스크·인제스트·팀장은 아래로
+    const tn = rows.reduce((a, r) => a + r.n, 0), tr = rows.reduce((a, r) => a + r.r, 0);
+    const max = Math.max(1, ...rows.map(r => r.n + r.r));
     const days = Math.max(1, Math.round((Math.min(to, kstDayStart(Date.now()) + DAY) - from) / DAY));
-    $('#statsSummary').textContent = rows.length
-      ? `${ymd(from).slice(5).replace('-', '.')}~${ymd(Math.min(to, Date.now()) - 1).slice(5).replace('-', '.')} (${days}일) · ${rows.length}명 · 총 ${total}건 · 1인 평균 ${(total / rows.length).toFixed(1)}건 · 적은 순` : '';
+    $('#statsSummary').innerHTML = rows.length
+      ? `${ymd(from).slice(5).replace('-', '.')}~${ymd(Math.min(to, Date.now()) - 1).slice(5).replace('-', '.')} (${days}일) · ${rows.length}명 · 신규 ${tn}건 · 재편집 ${tr}건 · 1인 평균 신규 ${(tn / rows.length).toFixed(1)}건 · 신규 적은 순<br>
+        <span class="legend"><i style="background:var(--accent)"></i>신규</span><span class="legend"><i style="background:var(--re)"></i>재편집</span>` : '';
     if (!items.length){ $('#statsList').innerHTML = `<div class="empty">데이터를 불러오는 중이에요.</div>`; return; }
     if (!rows.length){ $('#statsList').innerHTML = `<div class="empty">이 조건에 해당하는 편집 기록이 없어요.</div>`; return; }
     $('#statsList').innerHTML = rows.map(r => `
       <div class="row">
         <div class="rowhead">
           <span class="name">${esc(r.name)}</span>
-          <div class="barwrap"><div class="bar" style="width:${r.n / max * 100}%"></div></div>
-          <span class="num">${r.n}건</span>
+          <div class="barwrap"><div class="bar" style="width:${r.n / max * 100}%"></div><div class="bar re" style="width:${r.r / max * 100}%"></div></div>
+          <span class="num">${r.n}건${r.r ? ` <small>+${r.r}</small>` : ''}</span>
         </div>
         <div class="meta" style="padding-left:0;margin-top:2px">${tags(r.name)}</div>
         <div class="detail">${r.items.slice(0, 20).map(itemHTML).join('') || '<span style="color:var(--sub)">이 기간 편집 없음</span>'}
@@ -563,61 +823,77 @@ if (typeof document !== 'undefined') (function(){
     const text = $('#article').value.trim();
     const box = $('#fitResult');
     if (!text){ box.innerHTML = ''; return; }
-    if (items.length && !index){
-      const from = Date.now() - (+LS.get('days', '60')) * DAY;
-      index = buildIndex(items.filter(v => v.t >= from));
-    }
-    const R = recommend(items.length ? index : null, text, roster, fitField);
+    if (items.length && !index){ const from = Date.now() - (+LS.get('days', '60')) * DAY; index = buildIndex(items.filter(v => v.t >= from)); }
+    const R = recommend(items.length ? index : null, text, roster, fitField, fieldOf);
     const now = Date.now();
     const recent = new Map(countBy(items, roster, periodStart('d7', now), now + DAY, '').map(r => [r.name, r.n]));
-    const vals = [...recent.values()].sort((a, b) => a - b);
-    const median = vals.length ? vals[Math.floor((vals.length - 1) / 2)] : 0;
     let html = '';
     if (R.best){
-      const why = R.source === 'manual' ? '직접 선택'
-        : R.source === 'similar' ? '비슷한 과거 기사들의 분야 기준'
+      const why = R.source === 'manual' ? '직접 선택' : R.source === 'similar' ? '비슷한 과거 기사들의 분야 기준'
         : (R.hits.length ? '키워드: ' + R.hits.slice(0, 6).join(' · ') : '') + (R.source === 'both' ? ' + 비슷한 과거 기사 분야' : '');
-      const others = Object.keys(R.prob).filter(k => k !== R.best && R.prob[k] >= 0.25)
-        .map(k => `${FIELDS[k].label} ${Math.round(R.prob[k] * 100)}%`).join(', ');
+      const others = Object.keys(R.prob).filter(k => k !== R.best && R.prob[k] >= 0.25).map(k => `${FIELDS[k].label} ${Math.round(R.prob[k] * 100)}%`).join(', ');
       html += `<div class="card fieldbox">판별 분야 <b style="color:${FIELDS[R.best].color}">${FIELDS[R.best].label}</b>
         ${R.source !== 'manual' ? `<span style="color:var(--sub)"> ${Math.round((R.prob[R.best] || 0) * 100)}%</span>` : ''}
         <div class="hint" style="margin-top:2px">${esc(why)}${others ? ' · 걸치는 분야: ' + esc(others) : ''}</div></div>`;
-    } else {
-      html += `<div class="warnbox">분야를 판별하지 못했어요. 위에서 분야를 직접 골라주세요. 지금은 경험만으로 계산했습니다.</div>`;
-    }
-    if (!roster.members.length) html += `<div class="warnbox">팀원 명단이 없어서 담당 분야를 반영하지 못했어요. 설정에서 명단을 넣어주세요.</div>`;
-    else if (R.expMax < 0.08) html += `<div class="warnbox">비슷한 과거 아이템이 거의 없어 경험 점수 차이는 작아요.</div>`;
-    const rows = R.rows.slice(0, 15);
-    html += '<div class="card">' + rows.map(r => {
+    } else html += `<div class="warnbox">분야를 판별하지 못했어요. 위에서 분야를 직접 골라주세요. 지금은 경험만으로 계산했습니다.</div>`;
+    if (!sched) html += `<div class="warnbox">근무표가 연결되지 않아 휴무자도 함께 나와요. 설정에서 근무표 주소를 넣어주세요.</div>`;
+    if (now < FIELD_SWITCH) html += `<div class="hint" style="margin:-4px 2px 8px">12월은 최근 3개월 크레딧으로 추정한 분야를 써요 (점선 표시).</div>`;
+
+    // 근무표로 대상 나누기
+    const ok = eligibleShifts(fitProg, now);
+    let rows = R.rows, groups;
+    if (sched){
+      const today = sched.days[todayKey()] || {};
+      rows = rows.filter(r => !roleOf(r.name));
+      const elig = rows.filter(r => ok.includes(today[r.name]));
+      const other = rows.filter(r => !ok.includes(today[r.name]) && WORKING.includes(today[r.name]));
+      const off = rows.length - elig.length - other.length;
+      groups = [[fitProg ? `${fitProg} 담당 근무조 (${ok.map(s => SHIFT_LABEL[s]).join('·')})` : '오늘 근무자', elig, false],
+                [other.length ? '다른 근무조' : '', other, true]];
+      html += `<div class="hint" style="margin:-4px 2px 8px">휴무·교육 ${off}명, 데스크·인제스트·팀장은 제외했어요.</div>`;
+    } else groups = [['', rows.slice(0, 15), false]];
+    const pool = groups[0][1];
+    const load7 = name => (recent.get(name) || 0) + pendingCount(name);   // 아직 방송 전인 배정도 일로 침
+    const vals = pool.map(r => load7(r.name)).sort((a, b) => a - b);
+    const median = vals.length ? vals[Math.floor((vals.length - 1) / 2)] : 0;
+    const rowHTML = (r, dim) => {
       const n7 = recent.get(r.name) || 0;
-      const free = n7 <= median ? '<span class="tag">여유</span>' : '';
+      const free = !dim && load7(r.name) <= median ? '<span class="tag">여유</span>' : '';
       const fm = r.field && r.field === R.best ? '<b style="color:var(--accent2)">분야 일치</b> · ' : '';
-      return `<div class="row">
+      return `<div class="row${dim ? ' dim' : ''}">
         <div class="fit rowhead">
           <span class="name">${esc(r.name)}</span>
           <div class="barwrap"><div class="bar" style="width:${r.score}%"></div></div>
           <span class="pct">${r.score}%</span>
+          ${teamKey ? `<button class="abtn" data-name="${esc(r.name)}">배정</button>` : ''}
         </div>
-        <div class="meta">${fm}경험 ${r.expPct}% · 최근 7일 <b>${n7}건</b>${free}${tags(r.name)}</div>
+        <div class="meta">${fm}경험 ${r.expPct}% · 최근 7일 신규 <b>${n7}건</b>${free}${tags(r.name)}</div>
         <div class="detail">${r.similar.length
           ? '<div class="hint" style="margin:0 0 4px">비슷했던 과거 아이템</div>' + r.similar.map(x => itemHTML(x.v)).join('')
           : '<span style="color:var(--sub)">비슷한 과거 아이템 없음</span>'}</div>
       </div>`;
-    }).join('') + '</div>';
-    if (R.rows.length > 15) html += `<div class="hint">상위 15명만 표시</div>`;
+    };
+    for (const [title, list, dim] of groups){
+      if (!list.length) continue;
+      if (title) html += `<div class="group-title">${esc(title)} · ${list.length}명</div>`;
+      html += '<div class="card">' + list.map(r => rowHTML(r, dim)).join('') + '</div>';
+    }
+    if (sched && !pool.length) html += `<div class="empty">오늘 이 근무조에 배정할 수 있는 사람이 없어요.</div>`;
     box.innerHTML = html;
     bindRows(box);
+    box.querySelectorAll('.abtn').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      if (confirm(`${b.dataset.name}에게 배정할까요?\n${articleTitle() || '(제목 없음)'}`)) addAssign(b.dataset.name);
+    });
   }
   $('#fitBtn').onclick = renderFit;
-  $('#clearArticle').onclick = () => {
-    $('#article').value = ''; $('#fitResult').innerHTML = ''; $('#article').focus();
-  };
+  $('#clearArticle').onclick = () => { $('#article').value = ''; $('#fitResult').innerHTML = ''; $('#article').focus(); };
   $('#pasteBtn').onclick = async () => {
     try {
       const text = await navigator.clipboard.readText();
       if (!text.trim()){ status('복사된 내용이 없어요.'); return; }
       $('#article').value = text;
-      renderFit();                       // 붙여넣으면 바로 계산
+      renderFit();
       $('#fitResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e){
       $('#article').focus();
@@ -632,10 +908,7 @@ if (typeof document !== 'undefined') (function(){
     $('#missList').innerHTML = miss.length
       ? `<div class="hint" style="margin:0 0 6px">${miss.length}건 / 전체 ${recent.length}건</div>` + miss.slice(0, 100).map(itemHTML).join('')
       : '<span style="color:var(--sub)">없음</span>';
-    if (!roster.members.length){
-      $('#unknownNames').innerHTML = '<span style="color:var(--sub)">명단이 비어 있어 모든 이름을 집계 중입니다.</span>';
-      return;
-    }
+    if (!roster.members.length){ $('#unknownNames').innerHTML = '<span style="color:var(--sub)">명단이 비어 있어 모든 이름을 집계 중입니다.</span>'; return; }
     const cnt = new Map();
     recent.forEach(v => v.editors.forEach(e => { if (!canon(e, roster)) cnt.set(e, (cnt.get(e) || 0) + 1); }));
     const list = [...cnt.entries()].sort((a, b) => b[1] - a[1]);
@@ -645,15 +918,18 @@ if (typeof document !== 'undefined') (function(){
   }
 
   function renderAll(){
+    renderAssignCard();
     renderStats();
     if ($('#article').value.trim()) renderFit();
     renderMiss();
     $('#dataInfo').textContent = items.length ? `기사 ${items.length}건 · 데이터 ${fmtDate(updated)} 기준` : '';
   }
 
-  load();
-  // 화면을 켜둔 채로 있으면 10분마다 새 데이터 확인
-  setInterval(() => { if (!document.hidden) load(); }, 10 * 60 * 1000);
+  load().then(loadAssigns);
+  loadSchedule();
+  setInterval(() => { if (!document.hidden){ load(); } }, 10 * 60 * 1000);
+  setInterval(() => { if (!document.hidden) loadAssigns(); }, 60 * 1000);   // 다른 데스크의 배정 반영
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAssigns(); });
 })();
 </script>
 </body>
