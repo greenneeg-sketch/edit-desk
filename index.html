@@ -4,99 +4,136 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>편집 배정 보드</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/variable/woff2/SUIT-Variable.css">
 <style>
+  /* 편집실 타임라인을 본뜬 화면: 그래파이트 바탕, 플레이헤드 파랑, 탤리 빨강, 프리미어식 라벨 색 */
   :root{
-    --bg:#0f1218; --card:#181d26; --line:#2a3140; --text:#e8ecf3; --sub:#8f9bb0;
-    --accent:#3d8bfd; --accent2:#22c39a; --warn:#f0a030; --re:#5a6b8c;
+    --bg:#1C1E22; --panel:#24272D; --panel-2:#2B2F36; --line:#383D46; --line-2:#454B56;
+    --text:#ECEEF1; --sub:#A6ADB9; --faint:#7C8492;
+    --playhead:#3D9BFF; --playhead-ink:#06223F; --tally:#E8443A; --warn:#E9B24A;
+    --clip-none:#717A88;
+    --r-s:6px; --r-m:10px; --r-l:14px;
+    --font:"SUIT Variable","SUIT",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;background:var(--bg);color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
-    font-size:15px;-webkit-text-size-adjust:100%}
-  header{position:sticky;top:0;z-index:5;background:rgba(15,18,24,.96);
-    border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 0}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);
+    font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%;font-feature-settings:"tnum"}
+  button{font-family:inherit;touch-action:manipulation}
+  :focus-visible{outline:2px solid var(--playhead);outline-offset:2px;border-radius:var(--r-s)}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+  header{position:sticky;top:0;z-index:20;background:var(--bg);
+    border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 16px 0}
   .top{display:flex;align-items:center;gap:8px}
-  .top h1{font-size:17px;margin:0;flex:1}
-  #status{font-size:12px;color:var(--sub);margin:4px 0 8px;min-height:16px}
-  nav{display:flex;gap:4px}
-  nav button{flex:1;background:none;border:0;color:var(--sub);padding:10px 0;font-size:14px;
-    border-bottom:2px solid transparent;cursor:pointer}
-  nav button.on{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
-  main{padding:14px;max-width:760px;margin:0 auto;padding-bottom:60px}
+  .top h1{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0;flex:1}
+  #status{font-size:12px;color:var(--sub);margin:2px 0 6px;min-height:18px}
+  nav{display:flex}
+  nav button{flex:1;min-height:44px;background:none;border:0;color:var(--sub);font-size:15px;font-weight:600;
+    border-bottom:3px solid transparent;cursor:pointer}
+  nav button.on{color:var(--text);border-bottom-color:var(--playhead)}
+  main{padding:14px 16px 72px;max-width:760px;margin:0 auto}
   section{display:none} section.on{display:block}
-  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;
-    padding:3px;margin-bottom:10px;overflow-x:auto;-webkit-overflow-scrolling:touch}
-  .seg{scrollbar-width:none} .seg::-webkit-scrollbar{display:none}
-  .seg button{flex:1;white-space:nowrap;background:none;border:0;color:var(--sub);
-    padding:8px 10px;border-radius:7px;font-size:13px;cursor:pointer}
-  .seg button.on{background:var(--accent);color:#fff;font-weight:600}
-  .btn{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:10px 14px;
-    font-size:14px;font-weight:600;cursor:pointer}
-  .btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--line)}
-  .btn.small{padding:7px 10px;font-size:13px}
-  .btn:disabled{opacity:.5}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
-  .summary{font-size:13px;color:var(--sub);margin:4px 2px 10px;line-height:1.5}
-  .row{padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+
+  /* 필터: 가로로 미는 칩 */
+  .seg{display:flex;gap:6px;margin:0 -16px 10px;padding:0 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .seg::-webkit-scrollbar{display:none}
+  .seg button{flex:none;min-height:40px;padding:0 14px;white-space:nowrap;background:var(--panel);color:var(--sub);
+    border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:600;cursor:pointer}
+  .seg button.on{background:var(--playhead);border-color:var(--playhead);color:var(--playhead-ink)}
+
+  .btn{min-height:44px;background:var(--playhead);color:var(--playhead-ink);border:0;border-radius:var(--r-m);
+    padding:0 16px;font-size:15px;font-weight:700;cursor:pointer}
+  .btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line)}
+  .btn.small{min-height:40px;padding:0 12px;font-size:14px}
+  .btn:active,.seg button:active{filter:brightness(1.15)}
+  .btn:disabled{opacity:.45;cursor:default}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-l);padding:4px 14px;margin-bottom:12px}
+  .summary{font-size:13px;color:var(--sub);margin:2px 0 10px;line-height:1.6}
+  .summary b{color:var(--text);font-weight:700}
+  .legend{display:inline-flex;align-items:center;gap:5px;margin:4px 12px 0 0;font-size:12px;color:var(--sub)}
+  .legend i{display:inline-block;width:14px;height:10px;border-radius:2px}
+
+  /* 현황: 사람 = 트랙, 기사 = 클립 */
+  .track{display:grid;grid-template-columns:1fr auto;grid-template-areas:"who count" "lane lane" "detail detail";
+    align-items:end;column-gap:12px;row-gap:8px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .track .who{grid-area:who;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+  .track .count{grid-area:count}
+  .track .lane{grid-area:lane}
+  .track:last-child{border-bottom:0}
+  .track .who b{font-size:16px;font-weight:700;letter-spacing:-.01em;margin-right:2px}
+  .track .who .tags{display:contents}
+  .lane{position:relative;height:28px;background:var(--panel-2);border-radius:var(--r-s);display:flex;gap:2px;padding:3px;overflow:hidden}
+  .clip{flex:none;height:100%;border-radius:3px;background:var(--clip-none)}
+  .clip.re{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.42) 0 3px,transparent 3px 6px);opacity:.8}
+  .avgline{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--playhead);box-shadow:0 0 0 1px var(--panel)}
+  .count{text-align:right;font-weight:800;font-size:17px;white-space:nowrap}
+  .count small{font-size:13px;font-weight:600;color:var(--sub);margin-left:6px}
+  .track.off .who b,.track.off .count{color:var(--faint)}
+  .track .detail{grid-area:detail;margin-top:2px}
+
+  .row{padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
   .row:last-child{border-bottom:0}
-  .row.dim{opacity:.45}
+  .row.dim{opacity:.5}
   .rowhead{display:flex;align-items:center;gap:10px}
-  .name{width:64px;white-space:nowrap;font-weight:600;flex-shrink:0}
-  .barwrap{flex:1;height:10px;background:#232a37;border-radius:6px;overflow:hidden;display:flex}
-  .bar{height:100%;background:var(--accent)}
-  .bar.re{background:var(--re)}
-  .num{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
-  .num small{color:var(--sub);font-weight:500}
-  .tag{display:inline-block;white-space:nowrap;font-size:11px;padding:2px 6px;border-radius:6px;background:#1f3b2f;color:var(--accent2);margin-left:6px;font-weight:500}
-  .tag.f{background:none;border:1px solid currentColor;margin-left:4px}
-  .tag.f.guess{border-style:dashed}
-  .tag.g{background:#232a37;color:var(--sub);margin-left:4px}
-  .tag.s{background:#1d2a44;color:#9cc0ff;margin-left:4px}
-  .tag.off{background:#3a2323;color:#f0a0a0;margin-left:4px}
-  .tag.p{background:#232a37;color:#b9c3d6;margin:0 4px 0 0}
-  .tag.r{background:#2a2f3d;color:#a8b4cc;margin:0 4px 0 0}
-  .fieldbox{font-size:14px;margin-bottom:10px;line-height:1.5}
-  .fieldbox b{font-size:16px}
-  .detail{display:none;margin:8px 0 2px 0;font-size:13px}
-  .row.open .detail{display:block}
-  .item{display:flex;gap:8px;padding:5px 0;color:var(--text);text-decoration:none;line-height:1.4}
-  .item .when{color:var(--sub);flex-shrink:0;width:72px;font-size:12px;padding-top:1px}
-  .item:hover .t{text-decoration:underline}
-  textarea,input,select{width:100%;background:#0c0f14;color:var(--text);border:1px solid var(--line);
-    border-radius:9px;padding:10px;font-size:15px;font-family:inherit}
-  textarea{min-height:150px;resize:vertical}
-  label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
-  .hint{font-size:12px;color:var(--sub);line-height:1.5;margin-top:6px}
+  .name{width:64px;white-space:nowrap;font-weight:700;font-size:16px;flex-shrink:0}
+  .barwrap{flex:1;height:8px;background:var(--panel-2);border-radius:999px;overflow:hidden;display:flex}
+  .bar{height:100%;background:var(--playhead);border-radius:999px}
   .fit{display:flex;align-items:center;gap:10px}
-  .fit .pct{width:48px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-  .fit .bar{background:var(--accent2)}
-  .meta{font-size:12px;color:var(--sub);margin-top:4px;padding-left:74px;line-height:1.7}
-  .meta b{color:var(--text);font-weight:600}
-  .group-title{font-size:12px;color:var(--sub);margin:4px 4px 0}
-  .empty{color:var(--sub);text-align:center;padding:30px 10px;font-size:14px;line-height:1.6}
-  .warnbox{background:#2c2312;border:1px solid #5a4316;color:#f3d39a;border-radius:10px;padding:10px;font-size:13px;margin-bottom:10px;line-height:1.5}
-  .abtn{margin-left:auto;background:#1d2a44;color:#9cc0ff;border:1px solid #2f4570;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0}
-  .abtn:active{background:#2f4570}
-  .tag.a{background:#3b2f12;color:#ffd27a;margin-left:4px}
-  .alist .arow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
-  .alist .arow:last-child{border-bottom:0}
-  .alist .arow .x{margin-left:auto;background:none;border:0;color:var(--sub);font-size:16px;cursor:pointer;padding:0 4px}
-  .alist .done{color:var(--accent2);font-size:11px}
+  .fit .pct{width:56px;text-align:right;font-weight:800;font-size:18px}
+  .meta{font-size:13px;color:var(--sub);margin-top:6px;padding-left:74px;line-height:1.8}
+  .meta b{color:var(--text);font-weight:700}
+
+  .tag{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px;line-height:1;padding:4px 7px;border-radius:var(--r-s);
+    background:var(--panel-2);color:var(--sub);font-weight:600;margin-left:4px;vertical-align:middle}
+  .tags .tag{margin-left:0}
+  .tag.free{background:rgba(61,155,255,.16);color:#8FC3FF}
+  .tag.f{background:none;color:var(--sub);padding-left:2px}
+  .tag.f::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--fc)}
+  .tag.f.guess::before{background:none;border:1.5px dashed var(--fc);width:7px;height:7px}
+  .tag.s{color:var(--text)}
+  .tag.s::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--tally)}
+  .tag.off{color:var(--faint);background:none;border:1px solid var(--line)}
+  .tag.p{margin:0 4px 0 0}
+  .tag.r{margin:0 4px 0 0;color:var(--text);background:repeating-linear-gradient(135deg,var(--line-2) 0 3px,var(--panel-2) 3px 6px)}
+
+  .fieldbox{padding:12px 14px;font-size:14px;line-height:1.6}
+  .fieldbox b{font-size:18px;font-weight:800}
+  .detail{display:none;margin:10px 0 2px;font-size:14px}
+  .row.open .detail,.track.open .detail{display:block}
+  .item{display:flex;gap:10px;padding:7px 0;color:var(--text);text-decoration:none;line-height:1.45;border-top:1px solid var(--line)}
+  .item .when{color:var(--sub);flex-shrink:0;width:76px;font-size:12px;padding-top:2px}
+  .item:active .t{text-decoration:underline}
+
+  textarea,input,select{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);
+    border-radius:var(--r-m);padding:12px;font-size:16px;font-family:inherit}
+  textarea{min-height:140px;resize:vertical;line-height:1.6}
+  input,select{min-height:44px}
+  label{display:block;font-size:14px;font-weight:700;color:var(--text);margin:16px 0 8px}
+  .hint{font-size:13px;color:var(--sub);line-height:1.6;margin-top:6px}
+  .group-title{font-size:13px;font-weight:700;color:var(--sub);margin:16px 2px 6px}
+  .empty{color:var(--sub);text-align:center;padding:32px 12px;font-size:15px;line-height:1.6}
+  .warnbox{background:rgba(233,178,74,.1);border:1px solid rgba(233,178,74,.35);color:#F2D08E;border-radius:var(--r-m);
+    padding:10px 12px;font-size:14px;margin-bottom:10px;line-height:1.55}
+
   body.locked header, body.locked main{display:none}
   #lock{position:fixed;inset:0;align-items:center;justify-content:center;padding:24px}
-  .lockbox{width:100%;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
-  .legend{display:inline-flex;align-items:center;gap:4px;margin-right:8px}
-  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+  .lockbox{width:100%;max-width:340px}
+  .lockbox h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0 0 6px}
+  .lockbox .lane{height:22px;margin:0 0 22px}
 </style>
 </head>
 <body class="locked">
 <div id="lock" style="display:none">
   <div class="lockbox">
-    <div style="font-size:18px;font-weight:700;margin-bottom:6px">편집 배정 보드</div>
-    <div class="hint" style="margin:0 0 14px">팀 비밀번호를 입력하세요. 이 기기에서는 다음부터 자동으로 열려요.</div>
-    <input id="pw" type="password" autocomplete="current-password" placeholder="비밀번호">
+    <div class="lane" aria-hidden="true"><i class="clip" style="width:18%;background:#7E95FF"></i><i class="clip" style="width:11%;background:#5FC392"></i><i class="clip re" style="width:9%;background:#5FC392"></i><i class="clip" style="width:22%;background:#E7A94E"></i><i class="clip" style="width:14%;background:#B48CF0"></i></div>
+    <h2>편집 배정 보드</h2>
+    <div class="hint" style="margin:0 0 16px">영상편집팀 비밀번호를 입력하세요. 이 기기에서는 다음부터 바로 열려요.</div>
+    <label for="pw" style="margin-top:0">비밀번호</label>
+    <input id="pw" type="password" autocomplete="current-password">
     <button class="btn" id="pwBtn" style="width:100%;margin-top:10px">열기</button>
-    <div id="pwMsg" style="color:#f0a0a0;font-size:13px;margin-top:8px;min-height:18px"></div>
+    <div id="pwMsg" role="alert" style="color:#FF9A92;font-size:14px;margin-top:10px;min-height:20px"></div>
   </div>
 </div>
 <header>
@@ -248,11 +285,11 @@ function fmtDate(ms){
 
 /* ---- 분야 ---- */
 const FIELDS = {
-  '정치': { label: '대통령실·국회', color: '#2f86d6', kw: ['대통령실','대통령','용산','국회','여야','의원','국회의원','민주당','국민의힘','정당','원내대표','당대표','외교','외교부','장관','총리','국무회의','행정','정부','지자체','도지사','시장','구청장','선거','국정','비서실장','대변인','법안','탄핵','개헌','예산안','본회의','국정감사','청문회'] },
-  '국제': { label: '국제·안보', color: '#7a3fc0', kw: ['합참','합동참모본부','육군','해군','공군','국방','국방부','군사','북한','미사일','김정은','특파원','미국','중국','일본','러시아','우크라이나','중남미','아시아','유럽','중동','아프리카','트럼프','백악관','시진핑','전쟁','이스라엘','가자','이란','유엔','나토','정상회담','관세'] },
-  '경제': { label: '경제·문화', color: '#d98a1c', kw: ['금융','증권','주식','코스피','코스닥','환율','금리','은행','산업','부동산','집값','아파트값','분양','기업','삼성','현대차','반도체','수출','매출','물가','소비','공연','전시','예술','영화','드라마','종교','날씨','기온','폭염','한파','폭설','태풍','장마','의료','병원','의사','의대','과학','백화점','관광객','유통','요금제'] },
-  '사회': { label: '사회', color: '#6c9a1e', kw: ['교육','학교','학생','교사','수능','노동','노조','파업','언론','사건','사고','화재','불이','소방','환경','복지','교통','법원','재판','판결','검찰','경찰','수사','구속','체포','피의자','혐의','숨져','숨진','사망','부상','범죄','실종','추락','충돌','붕괴','대피','흉기'] },
-  '스포츠': { label: '스포츠', color: '#2a6b2a', kw: ['축구','야구','농구','배구','골프','손흥민','리그','월드컵','올림픽','아시안게임','선수','국가대표','대표팀','프로야구','KBO','메달','우승','감독','경기','득점','홈런'] }
+  '정치': { label: '대통령실·국회', color: '#7E95FF', kw: ['대통령실','대통령','용산','국회','여야','의원','국회의원','민주당','국민의힘','정당','원내대표','당대표','외교','외교부','장관','총리','국무회의','행정','정부','지자체','도지사','시장','구청장','선거','국정','비서실장','대변인','법안','탄핵','개헌','예산안','본회의','국정감사','청문회'] },
+  '국제': { label: '국제·안보', color: '#B48CF0', kw: ['합참','합동참모본부','육군','해군','공군','국방','국방부','군사','북한','미사일','김정은','특파원','미국','중국','일본','러시아','우크라이나','중남미','아시아','유럽','중동','아프리카','트럼프','백악관','시진핑','전쟁','이스라엘','가자','이란','유엔','나토','정상회담','관세'] },
+  '경제': { label: '경제·문화', color: '#E7A94E', kw: ['금융','증권','주식','코스피','코스닥','환율','금리','은행','산업','부동산','집값','아파트값','분양','기업','삼성','현대차','반도체','수출','매출','물가','소비','공연','전시','예술','영화','드라마','종교','날씨','기온','폭염','한파','폭설','태풍','장마','의료','병원','의사','의대','과학','백화점','관광객','유통','요금제'] },
+  '사회': { label: '사회', color: '#5FC392', kw: ['교육','학교','학생','교사','수능','노동','노조','파업','언론','사건','사고','화재','불이','소방','환경','복지','교통','법원','재판','판결','검찰','경찰','수사','구속','체포','피의자','혐의','숨져','숨진','사망','부상','범죄','실종','추락','충돌','붕괴','대피','흉기'] },
+  '스포츠': { label: '스포츠', color: '#4DB8DE', kw: ['축구','야구','농구','배구','골프','손흥민','리그','월드컵','올림픽','아시안게임','선수','국가대표','대표팀','프로야구','KBO','메달','우승','감독','경기','득점','홈런'] }
 };
 const FIELD_KEYS = Object.keys(FIELDS);
 const CATE_FIELD = { '정치': '정치', '국제': '국제', '북한': '국제', '경제': '경제', '문화': '경제', '연예': '경제',
@@ -727,13 +764,13 @@ function startApp(DEF){
   function tags(name){
     let h = '';
     const fi = fieldInfo(name);
-    if (fi) h += `<span class="tag f${fi.guess ? ' guess' : ''}" style="color:${FIELDS[fi.field].color}" title="${fi.guess ? '최근 크레딧으로 추정' : ''}">${FIELDS[fi.field].label}</span>`;
+    if (fi) h += `<span class="tag f${fi.guess ? ' guess' : ''}" style="--fc:${FIELDS[fi.field].color}" title="${fi.guess ? '최근 크레딧으로 추정한 분야' : '담당 분야'}">${FIELDS[fi.field].label}</span>`;
     if (sched){
       if (sched.groups[name]) h += `<span class="tag g">${esc(sched.groups[name])}</span>`;
       const role = roleOf(name), sh = shiftOf(name);
       if (role) h += `<span class="tag g">${esc(role)}</span>`;
-      else if (sh && WORKING.includes(sh)) h += `<span class="tag s">오늘 ${SHIFT_LABEL[sh]}</span>`;
-      else if (sh) h += `<span class="tag off">오늘 ${SHIFT_LABEL[sh]}</span>`;
+      else if (sh && WORKING.includes(sh)) h += `<span class="tag s">${SHIFT_LABEL[sh]}</span>`;
+      else if (sh) h += `<span class="tag off">${SHIFT_LABEL[sh]}</span>`;
     }
     return h;
   }
@@ -746,24 +783,43 @@ function startApp(DEF){
     if (sched) rows.sort((a, b) => (roleOf(a.name) ? 1 : 0) - (roleOf(b.name) ? 1 : 0));   // 데스크·인제스트·팀장은 아래로
     const tn = rows.reduce((a, r) => a + r.n, 0), tr = rows.reduce((a, r) => a + r.r, 0);
     const max = Math.max(1, ...rows.map(r => r.n + r.r));
+    const avg = rows.length ? tn / rows.length : 0;
     const days = Math.max(1, Math.round((Math.min(to, kstDayStart(Date.now()) + DAY) - from) / DAY));
+    const usedFields = FIELD_KEYS.filter(k => rows.some(r => r.items.some(v => cateField(v.cate) === k)));
     $('#statsSummary').innerHTML = rows.length
-      ? `${ymd(from).slice(5).replace('-', '.')}~${ymd(Math.min(to, Date.now()) - 1).slice(5).replace('-', '.')} (${days}일) · ${rows.length}명 · 신규 ${tn}건 · 재편집 ${tr}건 · 1인 평균 신규 ${(tn / rows.length).toFixed(1)}건 · 신규 적은 순<br>
-        <span class="legend"><i style="background:var(--accent)"></i>신규</span><span class="legend"><i style="background:var(--re)"></i>재편집</span>` : '';
+      ? `${ymd(from).slice(5).replace('-', '.')}~${ymd(Math.min(to, Date.now()) - 1).slice(5).replace('-', '.')} (${days}일), ${rows.length}명.
+         신규 <b>${tn}</b>건, 재편집 <b>${tr}</b>건. 신규가 적은 사람부터 보여요.<br>
+         <span class="legend"><i style="background:var(--playhead);width:2px;height:14px"></i>1인 평균 신규 ${avg.toFixed(1)}건</span>
+         <span class="legend"><i style="background:var(--clip-none);background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.42) 0 3px,transparent 3px 6px)"></i>재편집</span>
+         ${usedFields.map(k => `<span class="legend"><i style="background:${FIELDS[k].color}"></i>${FIELDS[k].label}</span>`).join('')}
+         ${Date.now() < FIELD_SWITCH ? '<span class="legend"><i style="background:none;border:1.5px dashed var(--sub);width:10px;height:10px"></i>최근 크레딧으로 추정한 담당 분야</span>' : ''}` : '';
     if (!items.length){ $('#statsList').innerHTML = `<div class="empty">데이터를 불러오는 중이에요.</div>`; return; }
-    if (!rows.length){ $('#statsList').innerHTML = `<div class="empty">이 조건에 해당하는 편집 기록이 없어요.</div>`; return; }
-    $('#statsList').innerHTML = rows.map(r => `
-      <div class="row">
-        <div class="rowhead">
-          <span class="name">${esc(r.name)}</span>
-          <div class="barwrap"><div class="bar" style="width:${r.n / max * 100}%"></div><div class="bar re" style="width:${r.r / max * 100}%"></div></div>
-          <span class="num">${r.n}건${r.r ? ` <small>+${r.r}</small>` : ''}</span>
-        </div>
-        <div class="meta" style="padding-left:0;margin-top:2px">${tags(r.name)}</div>
+    if (!rows.length){ $('#statsList').innerHTML = `<div class="empty">이 조건에 해당하는 편집 기록이 없어요.<br>기간이나 프로그램을 바꿔 보세요.</div>`; return; }
+    // 클립 폭: 가장 많이 한 사람이 트랙을 꽉 채우도록
+    const unit = 100 / max;
+    $('#statsList').innerHTML = rows.map(r => {
+      const sh = sched ? shiftOf(r.name) : null;
+      const off = sched && (roleOf(r.name) || (sh && !WORKING.includes(sh)));
+      // 신규를 먼저(왼쪽), 재편집을 뒤에 쌓아 평균선(신규 기준)과 바로 비교되게
+      const clips = [...r.items].reverse().sort((a, b) => (a.re ? 1 : 0) - (b.re ? 1 : 0)).map(v => {
+        const f = cateField(v.cate);
+        return `<i class="clip${v.re ? ' re' : ''}" style="width:calc(${unit}% - 2px);${f ? `background-color:${FIELDS[f].color}` : ''}" title="${esc(v.title)}"></i>`;
+      }).join('');
+      return `<div class="track${off ? ' off' : ''}" role="button" tabindex="0" aria-expanded="false"
+          aria-label="${esc(r.name)}, 신규 ${r.n}건, 재편집 ${r.r}건">
+        <div class="who"><b>${esc(r.name)}</b><div class="tags">${tags(r.name)}</div></div>
+        <div class="lane" aria-hidden="true">${clips}<span class="avgline" style="left:calc(${avg * unit}% + 3px)"></span></div>
+        <div class="count">${r.r ? `<small>재 ${r.r}</small>` : ''} ${r.n}</div>
         <div class="detail">${r.items.slice(0, 20).map(itemHTML).join('') || '<span style="color:var(--sub)">이 기간 편집 없음</span>'}
           ${r.items.length > 20 ? `<div class="hint">외 ${r.items.length - 20}건</div>` : ''}</div>
-      </div>`).join('');
-    bindRows($('#statsList'));
+      </div>`;
+    }).join('');
+    $('#statsList').querySelectorAll('.track').forEach(el => {
+      const toggle = () => { el.classList.toggle('open'); el.setAttribute('aria-expanded', el.classList.contains('open')); };
+      el.onclick = e => { if (!e.target.closest('a')) toggle(); };
+      el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggle(); } };
+    });
+
   }
 
   function renderFit(){
@@ -784,7 +840,7 @@ function startApp(DEF){
         <div class="hint" style="margin-top:2px">${esc(why)}${others ? ' · 걸치는 분야: ' + esc(others) : ''}</div></div>`;
     } else html += `<div class="warnbox">분야를 판별하지 못했어요. 위에서 분야를 직접 골라주세요. 지금은 경험만으로 계산했습니다.</div>`;
     if (!sched) html += `<div class="warnbox">근무표가 연결되지 않아 휴무자도 함께 나와요. 설정에서 근무표 주소를 넣어주세요.</div>`;
-    if (now < FIELD_SWITCH) html += `<div class="hint" style="margin:-4px 2px 8px">12월은 최근 3개월 크레딧으로 추정한 분야를 써요 (점선 표시).</div>`;
+    if (now < FIELD_SWITCH) html += `<div class="hint" style="margin:-4px 2px 8px">12월은 최근 3개월 크레딧으로 담당 분야를 추정해요. 점선 사각형이 추정한 분야예요.</div>`;
 
     // 근무표로 대상 나누기
     const ok = eligibleShifts(fitProg, now);
@@ -804,7 +860,7 @@ function startApp(DEF){
     const median = vals.length ? vals[Math.floor((vals.length - 1) / 2)] : 0;
     const rowHTML = (r, dim) => {
       const n7 = recent.get(r.name) || 0;
-      const free = !dim && load7(r.name) <= median ? '<span class="tag">여유</span>' : '';
+      const free = !dim && load7(r.name) <= median ? '<span class="tag free">여유</span>' : '';
       const fm = r.field && r.field === R.best ? '<b style="color:var(--accent2)">분야 일치</b> · ' : '';
       return `<div class="row${dim ? ' dim' : ''}">
         <div class="fit rowhead">
