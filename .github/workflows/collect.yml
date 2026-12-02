@@ -1,16 +1,23 @@
 name: 편집 크레딧 수집
 
+# GitHub 예약(schedule)이 이 저장소에서 잘 돌지 않아서,
+# 수집이 끝나면 nap분 쉬었다가 스스로 다음 실행을 요청하는 사슬 방식으로 30분마다 돈다.
+# schedule은 사슬이 끊겼을 때 다시 잇는 예비.
 on:
   schedule:
-    - cron: '13,43 * * * *'   # 30분마다 (정각을 피해 지연 줄임)
+    - cron: '13,43 * * * *'
   workflow_dispatch:
     inputs:
       days:
         description: '며칠 치를 다시 읽을지 (처음 채울 때 60)'
         default: '2'
+      nap:
+        description: '다음 실행까지 쉴 시간(분). 0이면 사슬을 잇지 않음'
+        default: '28'
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: collect
@@ -19,7 +26,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,3 +45,17 @@ jobs:
           git commit -m "데이터 갱신 $(TZ=Asia/Seoul date '+%m.%d %H:%M')"
           git pull --rebase -X theirs origin main || true
           git push
+      - name: 다음 실행 예약
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAP: ${{ github.event.inputs.nap || '28' }}
+        run: |
+          if [ "$NAP" = "0" ]; then echo "사슬 잇지 않음"; exit 0; fi
+          sleep $(( NAP * 60 ))
+          # 이미 대기 중이거나 도는 다른 실행이 있으면 사슬이 둘이 되지 않도록 건너뜀
+          others=$(gh run list --workflow collect.yml --limit 20 --json databaseId,status \
+            --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"in_progress\" or .status==\"pending\" or .status==\"waiting\")] | length")
+          if [ "$others" != "0" ]; then echo "다른 실행이 있어 건너뜀 ($others)"; exit 0; fi
+          gh workflow run collect.yml --ref main -f days=2 -f nap=28
+          echo "다음 실행 요청함"
