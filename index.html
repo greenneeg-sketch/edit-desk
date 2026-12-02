@@ -100,6 +100,7 @@
       <span style="color:var(--sub)">~</span>
       <input type="date" id="toDate" style="flex:1">
     </div>
+    <div class="hint" id="rangeHint" style="display:none;margin:-4px 2px 10px"></div>
     <div class="seg" id="progSeg">
       <button data-g="" class="on">전체</button>
       <button data-g="모닝와이드">모닝와이드</button>
@@ -167,13 +168,14 @@
     <select id="days">
       <option value="30">최근 30일</option>
       <option value="60" selected>최근 60일</option>
+      <option value="90">최근 90일</option>
     </select>
 
     <button class="btn" id="saveBtn" style="width:100%;margin-top:16px">저장</button>
     <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">🔗 명단 포함 공유 링크</button>
     <div class="hint">받은 사람이 링크를 열면 명단이 자동으로 들어가요. 명단은 링크 안에만 담기고 서버로 전송되지 않지만, 링크를 가진 사람은 명단을 볼 수 있으니 팀 안에서만 공유하세요.</div>
     <div class="hint" id="dataInfo" style="margin-top:12px"></div>
-    <div class="hint">데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 30분마다 자동으로 모읍니다. 같은 기사가 여러 프로그램에 나가면 한 번만 셉니다.</div>
+    <div class="hint">직전 3개월까지 보관합니다. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 30분마다 자동으로 모읍니다. 같은 기사가 여러 프로그램에 나가면 한 번만 셉니다.</div>
   </section>
 </main>
 
@@ -414,8 +416,23 @@ if (typeof document !== 'undefined') (function(){
   }
   const ymd = ms => { const d = new Date(ms + KST); return d.toISOString().slice(0, 10); };
   const fromYmd = str => Date.parse(str + 'T00:00:00+09:00');
+  // 고를 수 있는 기간: 직전 3개월 ~ 오늘
+  function minDay(){
+    const d = new Date(Date.now() + KST);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 3, d.getUTCDate()) - KST;
+  }
+  function setDateLimits(){
+    const lo = ymd(minDay()), hi = ymd(Date.now());
+    for (const el of [$('#fromDate'), $('#toDate')]){
+      el.min = lo; el.max = hi;
+      if (el.value && el.value < lo) el.value = lo;
+      if (el.value && el.value > hi) el.value = hi;
+    }
+    $('#rangeHint').textContent = `${lo.slice(5).replace('-', '.')} 이후부터 고를 수 있어요 (직전 3개월)`;
+  }
   $('#toDate').value = ymd(Date.now());
   $('#fromDate').value = ymd(Date.now() - 29 * DAY);
+  setDateLimits();
   function range(){
     const now = Date.now();
     if (period !== 'custom') return [periodStart(period, now), now + DAY];
@@ -423,14 +440,17 @@ if (typeof document !== 'undefined') (function(){
     if (isNaN(a)) a = periodStart('d30', now);
     if (isNaN(b)) b = kstDayStart(now);
     if (a > b) [a, b] = [b, a];
+    a = Math.max(a, minDay()); b = Math.min(b, kstDayStart(now));
     return [a, b + DAY];   // 끝 날짜 하루 전체 포함
   }
   seg('#periodSeg', 'p', v => {
     period = v;
     $('#customRange').style.display = v === 'custom' ? 'flex' : 'none';
+    $('#rangeHint').style.display = v === 'custom' ? 'block' : 'none';
+    if (v === 'custom') setDateLimits();
     renderStats();
   });
-  $('#fromDate').onchange = $('#toDate').onchange = () => renderStats();
+  $('#fromDate').onchange = $('#toDate').onchange = () => { setDateLimits(); renderStats(); };
   seg('#progSeg', 'g', v => { prog = v; renderStats(); });
   seg('#fieldSeg', 'f', v => { field = v; renderStats(); });
   seg('#fitFieldSeg', 'f', v => { fitField = v; if ($('#article').value.trim()) renderFit(); });

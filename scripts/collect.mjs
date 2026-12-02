@@ -13,7 +13,7 @@ const PROGRAMS = [
 const D_THEME = '10000000349';         // D리포트
 const FILE = new URL('../data/articles.json', import.meta.url);
 const DAYS = Math.max(1, +(process.env.DAYS || 2));
-const KEEP_DAYS = 60;                  // 이보다 오래된 기사는 정리
+const KEEP_DAYS = 93;                  // 직전 3개월 + 여유 (이보다 오래된 기사는 정리)
 const BODY_LEN = 220;                  // 적합도 비교용 본문 길이
 const RECHECK_HOURS = 48;              // 크레딧이 없던 기사는 이 시간 동안 다시 확인
 const KST = 9 * 3600e3, DAY = 86400e3;
