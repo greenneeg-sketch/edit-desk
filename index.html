@@ -216,6 +216,11 @@
       <button data-f="사회">사회</button>
       <button data-f="스포츠">스포츠</button>
     </div>
+    <div class="seg" id="sortSeg" aria-label="정렬">
+      <button data-o="asc" class="on">적은 순</button>
+      <button data-o="desc">많은 순</button>
+      <button data-o="name">이름순</button>
+    </div>
     <div class="summary" id="statsSummary"></div>
     <button class="btn small ghost" id="csvBtn" style="margin:0 0 12px">이 표를 엑셀 파일로 받기</button>
     <div class="card" id="statsList"></div>
@@ -618,7 +623,7 @@ function startApp(DEF){
 
   let items = [], updated = 0, index = null, roster = parseRoster(cfg('roster'));
   let inferred = {}, sched = null, schedMsg = '';
-  let period = 'd7', prog = '', field = '', fitField = '', fitProg = '', loading = false;
+  let period = 'd7', prog = '', field = '', order = LS.get('order', 'asc'), fitField = '', fitProg = '', loading = false;
   const status = t => $('#status').textContent = t;
 
   const fieldInfo = name => {
@@ -694,6 +699,8 @@ function startApp(DEF){
   $('#fromDate').onchange = $('#toDate').onchange = () => { setDateLimits(); renderStats(); };
   seg('#progSeg', 'g', v => { prog = v; renderStats(); });
   seg('#fieldSeg', 'f', v => { field = v; renderStats(); });
+  seg('#sortSeg', 'o', v => { order = v; LS.set('order', v); renderStats(); });
+  document.querySelectorAll('#sortSeg button').forEach(b => b.classList.toggle('on', b.dataset.o === order));
   seg('#fitFieldSeg', 'f', v => { fitField = v; if ($('#article').value.trim()) renderFit(); });
   seg('#fitProgSeg', 'g', v => { fitProg = v; if ($('#article').value.trim()) renderFit(); });
 
@@ -868,6 +875,8 @@ function startApp(DEF){
     const [from, to] = range();
     let rows = countBy(items, roster, from, to, prog);
     if (field) rows = rows.filter(r => fieldOf(r.name) === field);
+    if (order === 'desc') rows.sort((a, b) => b.n - a.n || b.r - a.r || a.name.localeCompare(b.name, 'ko'));
+    else if (order === 'name') rows.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     if (sched) rows.sort((a, b) => (roleOf(a.name) ? 1 : 0) - (roleOf(b.name) ? 1 : 0));   // 데스크·인제스트·팀장은 아래로
     const tn = rows.reduce((a, r) => a + r.n, 0), tr = rows.reduce((a, r) => a + r.r, 0);
     const max = Math.max(1, ...rows.map(r => r.n + r.r));
@@ -876,7 +885,7 @@ function startApp(DEF){
     const usedFields = FIELD_KEYS.filter(k => rows.some(r => r.items.some(v => cateField(v.cate) === k)));
     $('#statsSummary').innerHTML = rows.length
       ? `${ymd(from).slice(5).replace('-', '.')}~${ymd(Math.min(to, Date.now()) - 1).slice(5).replace('-', '.')} (${days}일), ${rows.length}명.
-         신규 <b>${tn}</b>건, 재편집 <b>${tr}</b>건. 신규가 적은 사람부터 보여요.<br>
+         신규 <b>${tn}</b>건, 재편집 <b>${tr}</b>건. ${{ asc: '신규가 적은 사람부터 ', desc: '신규가 많은 사람부터 ', name: '이름 가나다순으로 ' }[order]}보여요.<br>
          <span class="legend"><i style="background:var(--playhead);width:2px;height:14px"></i>1인 평균 신규 ${avg.toFixed(1)}건</span>
          <span class="legend"><i style="background:var(--clip-none);background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.42) 0 3px,transparent 3px 6px)"></i>재편집</span>
          ${usedFields.map(k => `<span class="legend"><i style="background:${FIELDS[k].color}"></i>${FIELDS[k].label}</span>`).join('')}
