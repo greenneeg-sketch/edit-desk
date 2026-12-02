@@ -433,12 +433,12 @@ function shiftOfLabel(l){
   if (!l) return null;
   if (/인원|총|비고/.test(l)) return 'skip';
   if (l.includes('이슈')) return '이슈';
-  if (l.includes('일근')) return /11/.test(l) ? '일근11' : '일근';
   if (l.includes('오출')) return '오출';
   if (l.includes('야근')) return '야근';
   if (/휴가|휴무|OFF/i.test(l)) return '휴무';
   if (/교육|파견|출장/.test(l)) return '교육';
   if (l.includes('데스크')) return '데스크';
+  if (/일근|데일리/.test(l)) return /11:?00/.test(l) && !/09:?00/.test(l) ? '일근11' : '일근';
   return null;
 }
 // 이름 목록 문자열 → 이름 배열 ("남 일 박춘배" 처럼 한 글자씩 띄운 이름은 붙임)
@@ -455,12 +455,18 @@ function splitNames(s){
 function parseSchedule(rows, year, month){
   let hdr = -1;
   for (let i = 0; i < Math.min(rows.length, 15); i++){
-    if (rows[i].some(c => /일근/.test(c)) && rows[i].some(c => /야근/.test(c))){ hdr = i; break; }
+    if (rows[i].some(c => /오출/.test(c)) && rows[i].some(c => /야근/.test(c))){ hdr = i; break; }
   }
   if (hdr < 0) throw new Error('근무표 제목 줄을 찾지 못했어요');
+  // 제목이 두 줄(예: "데일리" 아래 "[일근] 09:00" / "11:00")로 나뉘어 있어 함께 읽음.
   // 병합 칸은 첫 칸에만 글자가 있으므로 오른쪽으로 이어 붙임
-  const colShift = []; let cur = null;
-  rows[hdr].forEach((c, j) => { const s = shiftOfLabel(c); if (c.trim()) cur = s; colShift[j] = cur; });
+  const sub = rows[hdr + 1] || [], colShift = [];
+  let top = '', low = '';
+  rows[hdr].forEach((c, j) => {
+    if (c.trim()){ top = c; low = ''; }
+    if ((sub[j] || '').trim()) low = sub[j];
+    colShift[j] = top ? shiftOfLabel(top + ' ' + low) : null;
+  });
   // 요일 칸은 데이터로 찾음 (구글 CSV는 숫자 칸의 제목 글자를 지우기도 함). 날짜는 그 바로 왼쪽.
   const dowHits = {};
   for (let i = hdr + 1; i < rows.length; i++) rows[i].forEach((c, j) => { if (/^[월화수목금토일]$/.test((c || '').trim())) dowHits[j] = (dowHits[j] || 0) + 1; });
@@ -470,6 +476,7 @@ function parseSchedule(rows, year, month){
   const days = {}, desks = {}; let prev = 0, mo = month, yr = year;
   for (let i = hdr + 1; i < rows.length; i++){
     const r = rows[i], d = parseInt(r[dayCol], 10);
+    if (!/^\d+(\.0)?$/.test((r[dayCol] || '').trim())) continue;
     if (!(d >= 1 && d <= 31) || !/^[월화수목금토일]/.test((r[dowCol] || '').trim())) continue;
     if (d < prev){ mo++; if (mo > 12){ mo = 1; yr++; } }   // 다음 달 1일이 이어지는 경우
     prev = d;
@@ -491,7 +498,12 @@ function parseSchedule(rows, year, month){
   for (const r of rows) for (const c of r){
     const t = (c || '').trim(); if (!t || t.length > 200) continue;
     const g = t.match(/^([1-9]조|스포츠)\s*[:：]\s*(.+)$/);
-    if (g) splitNames(g[2]).forEach(n => groups[n] = groups[n] || g[1]);
+    if (g){
+      splitNames(g[2]).forEach(n => groups[n] = groups[n] || g[1]);
+      // 같은 줄의 이슈편집 칸에 적힌 사람도 그 조 소속
+      r.forEach(o => { const x = (o || '').trim();
+        if (x && x !== c && !/[:：]|편집|헌터스|MEMO|^-/.test(x)) splitNames(x).forEach(n => groups[n] = groups[n] || g[1]); });
+    }
     const re = /(팀장|데스크|인제스트)\s*[:：]\s*([^/:：]+)/g; let m;
     if (/팀장|인제스트/.test(t)) while ((m = re.exec(t))) splitNames(m[2]).forEach(n => roles[n] = m[1]);
   }
