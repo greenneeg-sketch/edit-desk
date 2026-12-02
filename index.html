@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>편집 배정 보드</title>
+<meta name="theme-color" content="#1C1E22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="편집 배정">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/variable/woff2/SUIT-Variable.css">
 <style>
@@ -102,6 +109,11 @@
   .fieldbox b{font-size:18px;font-weight:800}
   .detail{display:none;margin:10px 0 2px;font-size:14px}
   .row.open .detail,.track.open .detail{display:block}
+  .psum{background:var(--panel-2);border-radius:var(--r-m);padding:10px 12px;margin-bottom:8px;font-size:13px;color:var(--sub);line-height:1.7}
+  .psum b{color:var(--text);font-weight:700;margin-right:4px}
+  .pbar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-bottom:8px;gap:2px}
+  .pbar i{display:block;height:100%}
+  #staleWarn{margin:0 0 12px}
   .item{display:flex;gap:10px;padding:7px 0;color:var(--text);text-decoration:none;line-height:1.45;border-top:1px solid var(--line)}
   .item .when{color:var(--sub);flex-shrink:0;width:76px;font-size:12px;padding-top:2px}
   .item:active .t{text-decoration:underline}
@@ -171,6 +183,7 @@
 </header>
 
 <main>
+  <div class="warnbox" id="staleWarn" role="status" style="display:none"></div>
   <!-- 현황 -->
   <section id="tab-stats" class="on">
     <div class="seg" id="periodSeg">
@@ -204,6 +217,7 @@
       <button data-f="스포츠">스포츠</button>
     </div>
     <div class="summary" id="statsSummary"></div>
+    <button class="btn small ghost" id="csvBtn" style="margin:0 0 12px">이 표를 엑셀 파일로 받기</button>
     <div class="card" id="statsList"></div>
   </section>
 
@@ -621,6 +635,13 @@ function startApp(DEF){
     const y = sched.days[ymd(Date.now() - DAY)];
     return y && y[name] === '야근' ? '야퇴' : null;
   };
+  // 최근 7일(오늘 포함) 중 근무한 날 수. 근무표가 없으면 null
+  const workDays7 = name => {
+    if (!sched) return null;
+    let n = 0;
+    for (let i = 0; i < 7; i++){ const d = sched.days[ymd(Date.now() - i * DAY)]; if (d && WORKING.includes(d[name])) n++; }
+    return n;
+  };
   const roleOf = name => {
     if (!sched) return null;
     if (sched.roles[name]) return sched.roles[name];
@@ -732,6 +753,9 @@ function startApp(DEF){
       const j = await r.json();
       items = Object.values(j.articles || {}).sort((a, b) => b.t - a.t);
       updated = j.updated || 0;
+      const age = Date.now() - updated;
+      $('#staleWarn').style.display = age > 3 * 3600e3 ? 'block' : 'none';
+      $('#staleWarn').textContent = `데이터가 ${Math.floor(age / 3600e3)}시간째 갱신되지 않았어요 (마지막 ${fmtDate(updated)}). SBS 홈페이지가 바뀌었거나 자동 수집이 멈춘 것 같아요. 담당자에게 알려주세요.`;
       index = null;
       recompute(); renderAll();
       status(`데이터 ${fmtDate(updated)} 기준 · 기사 ${items.length}건` + (schedMsg ? ' · ' + schedMsg : ''));
@@ -759,7 +783,7 @@ function startApp(DEF){
       const d = new Date(Date.now() + KST), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
       const s = await fetchMonth(id, y, m);
       if (!s) throw new Error(`${y}년 ${m}월 탭을 찾지 못했어요`);
-      if (d.getUTCDate() === 1){   // 어제(지난달 말일) 야근자를 알기 위해 지난달도 읽음
+      if (d.getUTCDate() <= 7){   // 어제 야근자·최근 7일 근무일을 알기 위해 지난달도 읽음
         const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
         try { const p = await fetchMonth(id, py, pm); if (p){ s.days = { ...p.days, ...s.days }; s.desks = { ...p.desks, ...s.desks }; } } catch (e){}
       }
@@ -798,6 +822,48 @@ function startApp(DEF){
   }
   function bindRows(box){ box.querySelectorAll('.row').forEach(el => el.querySelector('.rowhead').onclick = () => el.classList.toggle('open')); }
 
+  // 펼친 트랙 위쪽: 이 기간 분야·프로그램 비율, 근무일당 건수
+  function personSummary(r){
+    if (!r.items.length) return '';
+    const byF = {}, byP = {};
+    r.items.forEach(v => { const f = cateField(v.cate) || '기타'; byF[f] = (byF[f] || 0) + 1; v.progs.forEach(p => byP[p] = (byP[p] || 0) + 1); });
+    const tot = r.items.length;
+    const fParts = Object.entries(byF).sort((a, b) => b[1] - a[1]);
+    const bar = fParts.map(([f, n]) => `<i style="width:${n / tot * 100}%;background:${FIELDS[f] ? FIELDS[f].color : 'var(--clip-none)'}"></i>`).join('');
+    const fText = fParts.map(([f, n]) => `${FIELDS[f] ? FIELDS[f].label : f} ${Math.round(n / tot * 100)}%`).join(', ');
+    const pText = Object.entries(byP).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${p} ${n}`).join(', ');
+    const w = workDays7(r.name);
+    return `<div class="psum">
+      <div class="pbar" aria-hidden="true">${bar}</div>
+      <div><b>분야</b> ${esc(fText)}</div>
+      <div><b>프로그램</b> ${esc(pText)}</div>
+      ${w !== null ? `<div><b>최근 7일</b> 근무 ${w}일, 신규 ${countBy(items, roster, periodStart('d7', Date.now()), Date.now() + DAY, '').find(x => x.name === r.name)?.n || 0}건</div>` : ''}
+    </div>`;
+  }
+
+  // 지금 보고 있는 표를 CSV(엑셀)로
+  function downloadCSV(){
+    const [from, to] = range();
+    let rows = countBy(items, roster, from, to, prog);
+    if (field) rows = rows.filter(r => fieldOf(r.name) === field);
+    const progs = ['모닝와이드', '오뉴스', '8뉴스', '나이트라인', 'D리포트'];
+    const head = ['이름', '담당 분야', '조', '신규', '재편집', '합계', ...progs.map(p => p + '(건)'), ...FIELD_KEYS.map(k => FIELDS[k].label + '(신규)')];
+    const lines = [head];
+    for (const r of rows){
+      const fi = fieldInfo(r.name);
+      lines.push([r.name, fi ? FIELDS[fi.field].label + (fi.guess ? '(추정)' : '') : '', sched && sched.groups[r.name] || '',
+        r.n, r.r, r.n + r.r,
+        ...progs.map(p => r.items.filter(v => v.progs.includes(p)).length),
+        ...FIELD_KEYS.map(k => r.items.filter(v => !v.re && cateField(v.cate) === k).length)]);
+    }
+    const csv = '\ufeff' + lines.map(l => l.map(c => /[",\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `편집건수_${ymd(from).slice(5).replace('-', '')}-${ymd(Math.min(to, Date.now()) - 1).slice(5).replace('-', '')}${prog ? '_' + prog : ''}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    status('엑셀 파일을 내려받았어요.');
+  }
+
   function renderStats(){
     const [from, to] = range();
     let rows = countBy(items, roster, from, to, prog);
@@ -832,7 +898,7 @@ function startApp(DEF){
         <div class="who"><b>${esc(r.name)}</b><div class="tags">${tags(r.name)}</div></div>
         <div class="lane" aria-hidden="true">${clips}<span class="avgline" style="left:calc(${avg * unit}% + 3px)"></span></div>
         <div class="count">${r.r ? `<small>재 ${r.r}</small>` : ''} ${r.n}</div>
-        <div class="detail">${r.items.slice(0, 20).map(itemHTML).join('') || '<span style="color:var(--sub)">이 기간 편집 없음</span>'}
+        <div class="detail">${personSummary(r)}${r.items.slice(0, 20).map(itemHTML).join('') || '<span style="color:var(--sub)">이 기간 편집 없음</span>'}
           ${r.items.length > 20 ? `<div class="hint">외 ${r.items.length - 20}건</div>` : ''}</div>
       </div>`;
     }).join('');
@@ -877,7 +943,8 @@ function startApp(DEF){
       html += `<div class="hint" style="margin:-4px 2px 8px">휴무·야퇴·교육 ${off}명, 데스크·인제스트·팀장은 제외했어요.</div>`;
     } else groups = [['', rows.slice(0, 15), false]];
     const pool = groups[0][1];
-    const load7 = name => recent.get(name) || 0;
+    // 여유 판단: 근무표가 있으면 근무일 1일당 신규 건수, 없으면 7일 건수
+    const load7 = name => { const w = workDays7(name); return w === null ? (recent.get(name) || 0) : (recent.get(name) || 0) / Math.max(1, w); };
     const vals = pool.map(r => load7(r.name)).sort((a, b) => a - b);
     const median = vals.length ? vals[Math.floor((vals.length - 1) / 2)] : 0;
     const rowHTML = (r, dim) => {
@@ -890,7 +957,7 @@ function startApp(DEF){
           <div class="barwrap"><div class="bar" style="width:${r.score}%"></div></div>
           <span class="pct">${r.score}%</span>
         </div>
-        <div class="meta">${fm}경험 ${r.expPct}% · 최근 7일 신규 <b>${n7}건</b>${free}${tags(r.name)}</div>
+        <div class="meta">${fm}경험 ${r.expPct}% · 최근 7일 신규 <b>${n7}건</b>${workDays7(r.name) !== null ? ` (근무 ${workDays7(r.name)}일, 하루 ${load7(r.name).toFixed(1)}건)` : ''}${free}${tags(r.name)}</div>
         <div class="detail">${r.similar.length
           ? '<div class="hint" style="margin:0 0 4px">비슷했던 과거 아이템</div>' + r.similar.map(x => itemHTML(x.v)).join('')
           : '<span style="color:var(--sub)">비슷한 과거 아이템 없음</span>'}</div>
@@ -906,6 +973,7 @@ function startApp(DEF){
     bindRows(box);
   }
   $('#fitBtn').onclick = renderFit;
+  $('#csvBtn').onclick = downloadCSV;
   $('#clearArticle').onclick = () => { $('#article').value = ''; $('#fitResult').innerHTML = '<div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div>'; $('#article').focus(); };
   $('#pasteBtn').onclick = async () => {
     try {
