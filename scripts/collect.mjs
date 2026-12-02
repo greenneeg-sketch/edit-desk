@@ -141,7 +141,9 @@ function markReEdits(list){
       const b = asc[j];
       const sameTitle = normTitle(a.title) && normTitle(a.title) === normTitle(b.title);
       const otherProg = !a.progs.some(p => b.progs.includes(p));
-      if (sameTitle || (otherProg && cos(vecs[i], vecs[j]) >= RE_SIM)){ a.re = 1; a.src = b.id; break; }
+      // 8뉴스는 낮 기사(오뉴스·D리포트 등)를 키워 새로 만드는 경우가 많아, 제목이 같을 때만 재편집으로 봄
+      const main8 = a.progs.includes('8뉴스');
+      if (sameTitle || (!main8 && otherProg && cos(vecs[i], vecs[j]) >= RE_SIM)){ a.re = 1; a.src = b.id; break; }
     }
   }
 }
