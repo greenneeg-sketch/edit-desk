@@ -92,6 +92,13 @@
       <button data-p="week">이번 주</button>
       <button data-p="d7" class="on">최근 7일</button>
       <button data-p="month">이번 달</button>
+      <button data-p="d30">최근 30일</button>
+      <button data-p="custom">직접 지정</button>
+    </div>
+    <div id="customRange" style="display:none;gap:8px;align-items:center;margin-bottom:10px">
+      <input type="date" id="fromDate" style="flex:1">
+      <span style="color:var(--sub)">~</span>
+      <input type="date" id="toDate" style="flex:1">
     </div>
     <div class="seg" id="progSeg">
       <button data-g="" class="on">전체</button>
@@ -399,7 +406,25 @@ if (typeof document !== 'undefined') (function(){
       cb(b.dataset[key]);
     });
   }
-  seg('#periodSeg', 'p', v => { period = v; renderStats(); });
+  const ymd = ms => { const d = new Date(ms + KST); return d.toISOString().slice(0, 10); };
+  const fromYmd = str => Date.parse(str + 'T00:00:00+09:00');
+  $('#toDate').value = ymd(Date.now());
+  $('#fromDate').value = ymd(Date.now() - 29 * DAY);
+  function range(){
+    const now = Date.now();
+    if (period !== 'custom') return [periodStart(period, now), now + DAY];
+    let a = fromYmd($('#fromDate').value), b = fromYmd($('#toDate').value);
+    if (isNaN(a)) a = periodStart('d30', now);
+    if (isNaN(b)) b = kstDayStart(now);
+    if (a > b) [a, b] = [b, a];
+    return [a, b + DAY];   // 끝 날짜 하루 전체 포함
+  }
+  seg('#periodSeg', 'p', v => {
+    period = v;
+    $('#customRange').style.display = v === 'custom' ? 'flex' : 'none';
+    renderStats();
+  });
+  $('#fromDate').onchange = $('#toDate').onchange = () => renderStats();
   seg('#progSeg', 'g', v => { prog = v; renderStats(); });
   seg('#fieldSeg', 'f', v => { field = v; renderStats(); });
   seg('#fitFieldSeg', 'f', v => { fitField = v; if ($('#article').value.trim()) renderFit(); });
@@ -450,13 +475,14 @@ if (typeof document !== 'undefined') (function(){
   function bindRows(box){ box.querySelectorAll('.row').forEach(el => el.querySelector('.rowhead').onclick = () => el.classList.toggle('open')); }
 
   function renderStats(){
-    const now = Date.now();
-    let rows = countBy(items, roster, periodStart(period, now), now + DAY, prog);
+    const [from, to] = range();
+    let rows = countBy(items, roster, from, to, prog);
     if (field) rows = rows.filter(r => roster.info[r.name] && roster.info[r.name].field === field);
     const total = rows.reduce((a, r) => a + r.n, 0);
     const max = Math.max(1, ...rows.map(r => r.n));
+    const days = Math.max(1, Math.round((Math.min(to, kstDayStart(Date.now()) + DAY) - from) / DAY));
     $('#statsSummary').textContent = rows.length
-      ? `${rows.length}명 · 총 ${total}건 · 1인 평균 ${(total / rows.length).toFixed(1)}건 · 적은 순` : '';
+      ? `${ymd(from).slice(5).replace('-', '.')}~${ymd(Math.min(to, Date.now()) - 1).slice(5).replace('-', '.')} (${days}일) · ${rows.length}명 · 총 ${total}건 · 1인 평균 ${(total / rows.length).toFixed(1)}건 · 적은 순` : '';
     if (!items.length){ $('#statsList').innerHTML = `<div class="empty">데이터를 불러오는 중이에요.</div>`; return; }
     if (!rows.length){ $('#statsList').innerHTML = `<div class="empty">이 조건에 해당하는 편집 기록이 없어요.</div>`; return; }
     $('#statsList').innerHTML = rows.map(r => `
