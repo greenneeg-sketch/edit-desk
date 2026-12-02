@@ -606,6 +606,12 @@ function parseSchedule(rows, year, month){
   const dayCol = dowCol - 1, groupCol = -1;
   if (dowCol < 1) throw new Error('날짜 칸을 찾지 못했어요');
   const days = {}, desks = {}; let prev = 0, mo = month, yr = year;
+  // 탭이 지난달 말일(예: 3/30, 3/31)부터 시작하면 그 줄들은 지난달로
+  for (let i = hdr + 1; i < rows.length; i++){
+    const r = rows[i]; if (!/^\d+(\.0)?$/.test((r[dayCol] || '').trim()) || !/^[월화수목금토일]/.test((r[dowCol] || '').trim())) continue;
+    if (parseInt(r[dayCol], 10) > 15){ mo--; if (mo < 1){ mo = 12; yr--; } }
+    break;
+  }
   for (let i = hdr + 1; i < rows.length; i++){
     const r = rows[i], d = parseInt(r[dayCol], 10);
     if (!/^\d+(\.0)?$/.test((r[dayCol] || '').trim())) continue;
@@ -832,14 +838,18 @@ function startApp(DEF){
   }
   async function fetchMonth(id, y, m){
     const names = [`${String(y).slice(2)}년 ${m}월 근무표`, `${y}년 ${m}월 근무표`, `${String(y).slice(2)}년 ${m}월`, `${y}년 ${m}월`];
+    const base = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=0&sheet=`;
     for (const n of names){
-      const url = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(n)}`;
-      const r = await fetch(url);
+      // 없는 탭이면 첫 탭이 대신 나오므로, 위쪽 작은 범위의 제목으로 연·월을 먼저 확인
+      // (탭 전체를 받으면 구글이 숫자 칸의 제목 글자를 지우기도 함)
+      const re = new RegExp(`${y}년\\s*${m}월`);
+      const head = await fetch(base + encodeURIComponent(n) + '&range=A1:AZ8');
+      if (!head.ok) continue;
+      const headOk = re.test(await head.text());
+      const r = await fetch(base + encodeURIComponent(n));
       if (!r.ok) continue;
       const rows = parseCSV(await r.text());
-      // 없는 탭이면 다른 탭이 나오므로 제목의 연·월로 확인
-      const title = rows.slice(0, 8).flat().join(' ');
-      if (new RegExp(`${y}년\\s*${m}월`).test(title)) return parseSchedule(rows, y, m);
+      if (headOk || re.test(rows.slice(0, 8).flat().join(' '))) return parseSchedule(rows, y, m);
     }
     return null;
   }
