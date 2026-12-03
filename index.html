@@ -229,6 +229,7 @@
     <button data-tab="fit">배정 추천</button>
     <button data-tab="year">연간</button>
     <button data-tab="miss">미인식</button>
+    <button data-tab="score" id="scoreNav" hidden>점수</button>
     <button data-tab="set">설정</button>
   </nav>
  </div>
@@ -325,6 +326,31 @@
     <div id="yearBody"><div class="empty">불러오는 중이에요.</div></div>
   </section>
 
+  <!-- 점수 (팀장·데스크) -->
+  <section id="tab-score">
+    <div class="card" style="padding:14px">
+      <h2 style="font-size:16px;font-weight:800;margin:0 0 4px">배정 엑셀 넣기</h2>
+      <div class="hint" style="margin:0 0 10px">편집 배정 엑셀(하루 한 장씩 받은 .xlsx 여러 개, 또는 묶은 .zip)을 넣으면 달별로 저장해요. 파일은 이 기기 브라우저 안에서만 읽고 저장하며 어디에도 올리지 않아요.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="month" id="scMonth" style="width:auto;min-height:44px" aria-label="몇 월 자료인지">
+        <label class="btn" for="scFile" style="margin:0;display:inline-flex;align-items:center">파일 고르기</label>
+        <input type="file" id="scFile" accept=".zip,.xlsx,.xls" multiple hidden>
+      </div>
+      <div class="hint" id="scMsg"></div>
+      <div class="seg" id="scMonths" style="margin-top:10px"></div>
+    </div>
+    <div id="scBody"><div class="empty">아직 넣은 배정 엑셀이 없어요.</div></div>
+    <details class="card" style="padding:12px 14px" id="scRuleBox">
+      <summary style="font-weight:800;cursor:pointer;min-height:32px">점수 규칙 고치기</summary>
+      <textarea id="scRules" style="min-height:300px;margin-top:10px;font-size:14px"></textarea>
+      <div class="hint">한 줄에 <b>점수 | 종류 | 찾을 말</b>. 위 줄부터 차례로 보고 처음 맞는 줄로 정해요. <b>[*리]</b>는 제목 앞 말머리가 "…리"로 끝나는 것(8리·아리·12리)이에요. 규칙에 안 걸린 제목은 "미분류"로 모아 보여 줘요.</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn" id="scRuleSave">규칙 저장</button>
+        <button class="btn small" id="scRuleReset" style="background:none;border:1px solid var(--line-2);color:var(--text)">처음 규칙으로</button>
+      </div>
+    </details>
+  </section>
+
   <!-- 미인식 -->
   <section id="tab-miss">
     <div class="summary">최근 30일 기준</div>
@@ -368,7 +394,22 @@
     </select>
 
     <button class="btn" id="saveBtn" style="width:100%;margin-top:16px">저장</button>
+    <div style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line)">
+      <label for="admPw">팀장·데스크 메뉴</label>
+      <div id="admLocked" style="display:flex;gap:8px">
+        <input id="admPw" type="password" autocomplete="off" placeholder="팀장·데스크 비밀번호" style="flex:1">
+        <button class="btn" id="admBtn">열기</button>
+      </div>
+      <div id="admOpen" hidden style="display:flex;gap:8px;align-items:center">
+        <span class="hint" style="margin:0;flex:1">이 기기에서 "점수" 탭이 열려 있어요.</span>
+        <button class="btn small" id="admLock" style="background:none;border:1px solid var(--line-2);color:var(--text)">이 기기에서 잠그기</button>
+      </div>
+      <div class="hint" id="admMsg">배정 엑셀로 점수를 계산하는 "점수" 탭이 열려요.</div>
+    </div>
     <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">🔗 내 설정 담은 공유 링크</button>
+    <div class="hint">기본 명단·근무표는 주소만 열어도 적용돼요. 여기서 명단을 고쳤다면 이 링크로 고친 내용을 다른 사람에게 넘길 수 있어요.</div>
+    <div class="hint" id="dataInfo" style="margin-top:12px"></div>
+    <div class="hint">직전 3개월까지 보관합니다. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 15분마다 자동으로 모읍니다. "다시 불러오기"는 이미 모은 최신 데이터를 다시 받아오는 버튼이에요. 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사는 <b>재편집</b>으로 따로 셉니다.</div>    <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">🔗 내 설정 담은 공유 링크</button>
     <div class="hint">기본 명단·근무표는 주소만 열어도 적용돼요. 여기서 명단을 고쳤다면 이 링크로 고친 내용을 다른 사람에게 넘길 수 있어요.</div>
     <div class="hint" id="dataInfo" style="margin-top:12px"></div>
     <div class="hint">직전 3개월까지 보관합니다. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 15분마다 자동으로 모읍니다. "다시 불러오기"는 이미 모은 최신 데이터를 다시 받아오는 버튼이에요. 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사는 <b>재편집</b>으로 따로 셉니다.</div>
@@ -754,6 +795,7 @@ function startApp(DEF){
     document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
     if (b.dataset.tab === 'miss') renderMiss();
     if (b.dataset.tab === 'year') loadYear();
+    if (b.dataset.tab === 'score') renderScore();
   });
   function seg(id, key, cb){
     document.querySelectorAll(id + ' button').forEach(b => b.onclick = () => {
@@ -1128,7 +1170,7 @@ function startApp(DEF){
     const d = yearData[y];
     if (!d || !d.sched || !d.sched.some(Boolean)) return null;
     const today = ymd(Date.now());
-    const person = {}, teamDays = Array(12).fill(0), roleMonths = {}, monthsRead = [];
+    const person = {}, personM = {}, teamDays = Array(12).fill(0), roleMonths = {}, monthsRead = [];
     const present = {};   // present[이름] = 근무표 줄에 한 번이라도 나온 달들 (스포츠처럼 별도 근무표인 사람은 없음)
     d.sched.forEach((mo, i) => {
       if (!mo) return;
@@ -1143,10 +1185,11 @@ function startApp(DEF){
           (present[c] = present[c] || new Set()).add(i);
           if (!WORKING.includes(sh) || mo.roles[n] || desk.includes(n)) continue;
           person[c] = (person[c] || 0) + 1; teamDays[i]++;
+          ((personM[c] = personM[c] || Array(12).fill(0))[i])++;
         }
       }
     });
-    return { person, teamDays, roleMonths, monthsRead, present };
+    return { person, personM, teamDays, roleMonths, monthsRead, present };
   }
 
   function renderYear(){
@@ -1363,9 +1406,311 @@ function startApp(DEF){
     $('#dataInfo').textContent = items.length ? `기사 ${items.length}건 · 데이터 ${fmtDate(updated)} 기준` : '';
   }
 
+  /* ================= 점수 (팀장·데스크) ================= */
+  const ADM = {"salt":"U4bFLQODEK4++FZrbL6AUw==","iter":200000,"h":"57brcVCm+7dsNlGiPGeUPoY/IUCp7QWijB7Iq6Augy0="};
+  async function admCheck(pw){
+    const b = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b(ADM.salt), iterations: ADM.iter, hash: 'SHA-256' }, key, 256);
+    return btoa(String.fromCharCode(...new Uint8Array(bits))) === ADM.h;
+  }
+  function admShow(on){
+    $('#scoreNav').hidden = !on;
+    $('#admLocked').style.display = on ? 'none' : 'flex';
+    $('#admOpen').hidden = !on; $('#admOpen').style.display = on ? 'flex' : 'none';
+  }
+  admShow(LS.get('adm', '') === '1');
+  $('#admBtn').onclick = async () => {
+    $('#admMsg').textContent = '확인하는 중이에요.';
+    if (await admCheck($('#admPw').value)){
+      LS.set('adm', '1'); admShow(true); $('#admPw').value = '';
+      $('#admMsg').textContent = '위쪽 탭에 "점수"가 생겼어요.';
+    } else $('#admMsg').textContent = '비밀번호가 맞지 않아요.';
+  };
+  $('#admPw').onkeydown = e => { if (e.key === 'Enter') $('#admBtn').click(); };
+  $('#admLock').onclick = () => { LS.set('adm', ''); admShow(false); $('#admMsg').textContent = '이 기기에서 잠갔어요.';
+    if ($('#scoreNav').classList.contains('on')) document.querySelector('nav button[data-tab="stats"]').click(); };
+
+  // 저장소: IndexedDB (달별 기록). 브라우저 밖으로 나가지 않음
+  const IDB = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      const r = indexedDB.open('edit-desk-score', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('months');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      setTimeout(() => rej(new Error('IndexedDB 응답 없음')), 5000);
+    }));
+    const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => {
+      const t = db.transaction('months', mode), st = t.objectStore('months'); const out = fn(st);
+      t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
+    return {
+      get: k => tx('readonly', st => st.get(k)),
+      put: (k, v) => tx('readwrite', st => st.put(v, k)),
+      del: k => tx('readwrite', st => st.delete(k)),
+      keys: () => tx('readonly', st => st.getAllKeys()),
+    };
+  })();
+
+  let scMonths = [], scSel = null, scData = {}, scSort = { k: 'pts', dir: -1 }, scOpen = new Set(), scRoles = false;
+  const scRulesText = () => LS.get('score_rules', '') || SCORE_RULES_DEFAULT;
+  let scRules = parseScoreRules(scRulesText());
+  const scOv = () => { try { return JSON.parse(LS.get('score_ov', '') || '{}'); } catch (e){ return {}; } };
+  const setOv = (title, v) => { const o = scOv(); const k = nzT(title); if (v === '') delete o[k]; else o[k] = +v; LS.set('score_ov', JSON.stringify(o)); };
+  const libs = {};
+  const loadLib = (name, url) => libs[name] || (libs[name] = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = url; sc.onload = () => res(window[name]); sc.onerror = () => rej(new Error(name + ' 불러오기 실패'));
+    document.head.appendChild(sc); }));
+  const lastMonth = () => { const d = new Date(Date.now() + KST); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
+  $('#scMonth').value = lastMonth();
+  $('#scRules').value = scRulesText();
+
+  async function readFiles(files){
+    const XLSX = await loadLib('XLSX', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+    const sheets = [];   // [이름, ArrayBuffer]
+    for (const f of files){
+      if (/\.zip$/i.test(f.name)){
+        const JSZip = await loadLib('JSZip', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+        const zip = await JSZip.loadAsync(await f.arrayBuffer());
+        for (const e of Object.values(zip.files)) if (!e.dir && /\.xlsx?$/i.test(e.name) && !/(^|\/)(__MACOSX|\._)/.test(e.name))
+          sheets.push([e.name, await e.async('arraybuffer')]);
+      } else sheets.push([f.name, await f.arrayBuffer()]);
+    }
+    const rows = []; let bad = 0;
+    for (const [, buf] of sheets){
+      const wb = XLSX.read(buf, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const got = parseAssignRows(XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }));
+      if (got) rows.push(...got); else bad++;
+    }
+    return { rows, files: sheets.length, bad };
+  }
+  $('#scFile').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (!files.length) return;
+    const nameMonth = files.map(f => f.name.match(/(20\d\d)[-_.]?(0[1-9]|1[0-2])(?!\d)/)).find(Boolean);
+    if (nameMonth) $('#scMonth').value = `${nameMonth[1]}-${nameMonth[2]}`;
+    const month = $('#scMonth').value;
+    if (!month){ $('#scMsg').textContent = '몇 월 자료인지 먼저 골라 주세요.'; return; }
+    $('#scMsg').textContent = '파일을 읽는 중이에요.';
+    try {
+      const { rows, files: n, bad } = await readFiles(files);
+      if (!rows.length){ $('#scMsg').textContent = '편집기자·제목 열이 있는 배정 엑셀을 찾지 못했어요.'; return; }
+      // 같은 줄이 두 번 들어간 것(같은 날을 두 번 받은 경우)은 하나로
+      const seen = new Set(), uniq = [];
+      for (const r of rows){ const k = [r.ed, r.title, r.prog, r.req, r.start].join('|'); if (!seen.has(k)){ seen.add(k); uniq.push(r); } }
+      const prev = await IDB.get(month);
+      if (prev && !confirm(`${month.replace('-', '년 ')}월 자료가 이미 있어요. 새 파일로 바꿀까요?`)){ $('#scMsg').textContent = '그대로 뒀어요.'; return; }
+      await IDB.put(month, { month, rows: uniq, files: n, saved: Date.now() });
+      scData[month] = { month, rows: uniq, files: n };
+      $('#scMsg').textContent = `${month.replace('-', '년 ')}월: 파일 ${n}개, ${uniq.length.toLocaleString()}줄 저장했어요.` + (rows.length - uniq.length ? ` 겹친 ${rows.length - uniq.length}줄은 하나로 셌어요.` : '') + (bad ? ` 배정표가 아닌 파일 ${bad}개는 건너뛰었어요.` : '');
+      scSel = new Set([month]);
+      await renderScore(true);
+    } catch (err){ $('#scMsg').textContent = '읽지 못했어요: ' + err.message; }
+  };
+  $('#scRuleSave').onclick = () => { LS.set('score_rules', $('#scRules').value); scRules = parseScoreRules($('#scRules').value); renderScoreBody(); $('#scMsg').textContent = '규칙을 저장하고 다시 계산했어요.'; };
+  $('#scRuleReset').onclick = () => { if (!confirm('처음 규칙으로 되돌릴까요?')) return; LS.set('score_rules', ''); $('#scRules').value = SCORE_RULES_DEFAULT; scRules = parseScoreRules(SCORE_RULES_DEFAULT); renderScoreBody(); };
+
+  async function renderScore(reload){
+    try {
+      if (reload || !scMonths.length){
+        scMonths = ((await IDB.keys()) || []).map(String).sort();
+        for (const m of scMonths) if (!scData[m]) scData[m] = await IDB.get(m);
+      }
+    } catch (err){ $('#scBody').innerHTML = `<div class="empty">이 브라우저에서 저장 공간을 쓸 수 없어요 (${esc(err.message)}).</div>`; return; }
+    if (!scSel || ![...scSel].every(m => scMonths.includes(m))){
+      const ly = scMonths.length ? scMonths[scMonths.length - 1].slice(0, 4) : '';
+      scSel = new Set(scMonths.filter(m => m.startsWith(ly)));
+    }
+    const years = [...new Set(scMonths.map(m => m.slice(0, 4)))];
+    $('#scMonths').innerHTML = scMonths.length ? years.map(y => `<button data-y="${y}" class="${scMonths.filter(m => m.startsWith(y)).every(m => scSel.has(m)) ? 'on' : ''}">${y}년 전체</button>`).join('')
+      + scMonths.map(m => `<button data-m="${m}" class="${scSel.has(m) ? 'on' : ''}">${+m.slice(5)}월${scMonths.some(x => x !== m && x.slice(5) === m.slice(5)) ? ` (${m.slice(2, 4)})` : ''}</button>`).join('') : '';
+    $('#scMonths').querySelectorAll('button').forEach(b => b.onclick = () => {
+      if (b.dataset.y) scSel = new Set(scMonths.filter(m => m.startsWith(b.dataset.y)));
+      else if (scSel.size === 1 && scSel.has(b.dataset.m)) scSel = new Set(scMonths.filter(m => m.startsWith(b.dataset.m.slice(0, 4))));
+      else scSel = new Set([b.dataset.m]);
+      renderScore();
+    });
+    renderScoreBody();
+    // 근무일: 근무표가 아직 없으면 읽어 와서 다시 그림
+    const ys = [...new Set([...scSel].map(m => +m.slice(0, 4)))];
+    const need = ys.filter(y => !(yearData[y] && yearData[y].schedState === 'done'));
+    if (need.length){
+      await Promise.all(need.map(y => { yearData[y] = yearData[y] || { schedState: 'idle' }; return loadYearSched(y); }));
+      renderScoreBody();
+    }
+  }
+
+  function scoreRows(){
+    const ov = scOv(), recs = [];
+    for (const m of [...scSel].sort()){
+      const d = scData[m]; if (!d) continue;
+      for (const r of d.rows){
+        if (!r.ed || r.cancel || /^(의뢰|배정)$/.test(r.st)) continue;   // 배정 안 됐거나 취소·시작 전은 빼요
+        const o = ov[nzT(r.title)];
+        const c = o !== undefined ? { pts: o, name: '직접 지정', hit: '' } : classifyItem(r.title, scRules);
+        recs.push({ ...r, month: m, pts: c ? c.pts : null, kind: c ? c.name : '미분류' });
+      }
+    }
+    return recs;
+  }
+
+  function renderScoreBody(){
+    const box = $('#scBody');
+    if (!scMonths.length){ box.innerHTML = '<div class="empty">아직 넣은 배정 엑셀이 없어요. 위에서 몇 월인지 고르고 파일을 넣어 주세요.</div>'; return; }
+    const recs = scoreRows();
+    const levels = [...new Set(scRules.map(r => r.pts))].sort((a, b) => b - a);
+    const per = new Map();
+    for (const r of recs){
+      const name = canon(r.ed, roster) || r.ed;
+      const p = per.get(name) || { name, pts: 0, n: 0, un: 0, by: {}, list: [] };
+      p.n++; p.list.push(r);
+      if (r.pts === null) p.un++; else { p.pts += r.pts; p.by[r.pts] = (p.by[r.pts] || 0) + 1; }
+      per.set(name, p);
+    }
+    // 근무일 (근무표에서, 고른 달만)
+    const wsByYear = {};
+    [...new Set([...scSel].map(m => +m.slice(0, 4)))].forEach(y => wsByYear[y] = workStats(y));
+    const anyWS = Object.values(wsByYear).some(Boolean);
+    // 역할: 고른 달의 근무표에 적힌 역할(팀장·인제스트 등). 근무표가 없으면 명단의 역할
+    const roleNote = name => {
+      const rs = new Set(); let schedSeen = false;
+      [...scSel].forEach(m => { const d = yearData[+m.slice(0, 4)]; const mo = d && d.sched && d.sched[+m.slice(5) - 1]; if (!mo) return;
+        schedSeen = true; Object.entries(mo.roles).forEach(([n, role]) => { if ((canon(n, roster) || n) === name) rs.add(role); }); });
+      if (schedSeen) return [...rs].join('·');
+      return (roster.info && roster.info[name] && roster.info[name].role) || '';
+    };
+    const rows = [...per.values()].map(p => {
+      let w = 0, wKnown = false;
+      [...scSel].forEach(m => { const W = wsByYear[+m.slice(0, 4)]; if (!W || !W.monthsRead.includes(+m.slice(5) - 1)) return;
+        const pres = W.present[p.name]; if (pres && pres.has(+m.slice(5) - 1)){ wKnown = true; w += (W.personM[p.name] || [])[+m.slice(5) - 1] || 0; } });
+      return { ...p, role: roleNote(p.name), w: wKnown ? w : -1, pd: wKnown && w >= 5 ? p.pts / w : -1 };
+    });
+    const shown = rows.filter(r => scRoles || !r.role);
+    const k = scSort.k, dir = scSort.dir;
+    shown.sort((a, b) => k === 'name' ? a.name.localeCompare(b.name, 'ko') * -dir
+      : ((k.startsWith('L') ? (a.by[k.slice(1)] || 0) - (b.by[k.slice(1)] || 0) : (a[k] - b[k])) * dir) || a.name.localeCompare(b.name, 'ko'));
+    const tot = shown.reduce((a, r) => a + r.pts, 0), unAll = recs.filter(r => r.pts === null);
+    const avg = shown.length ? tot / shown.length : 0;
+    const fmtP = v => (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
+    const monthsTxt = [...scSel].sort().map(m => +m.slice(5) + '월').join('·');
+    const th = (key, label) => `<th data-k="${key}" aria-sort="${scSort.k === key ? (scSort.dir < 0 ? 'descending' : 'ascending') : 'none'}">${label}${scSort.k === key ? (scSort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
+    const kinds = {}; recs.forEach(r => { const key = r.kind + '|' + (r.pts === null ? '' : r.pts); kinds[key] = (kinds[key] || 0) + 1; });
+    const kindHTML = Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([key, c]) => { const [nm, p] = key.split('|');
+      return `<span class="tag" style="margin:3px 4px 3px 0;background:var(--panel-2);color:var(--text)">${esc(nm)}${p !== '' ? ` ${p}점` : ''} · ${c.toLocaleString()}</span>`; }).join('');
+    const sel = (title, cur) => `<select data-ov="${esc(title)}" aria-label="점수 바꾸기" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px">
+      <option value="">${cur === null ? '미정' : '규칙대로'}</option>${[1, 0.5, 0.1, 0].map(v => `<option value="${v}" ${scOv()[nzT(title)] === v ? 'selected' : ''}>${v}점</option>`).join('')}</select>`;
+    const detail = p => {
+      const g = {}; p.list.forEach(r => { const key = r.kind + (r.pts === null ? '' : ` ${r.pts}점`); (g[key] = g[key] || []).push(r); });
+      return Object.entries(g).sort((a, b) => b[1].length - a[1].length).map(([key, list]) => `<div class="group-title">${esc(key)} · ${list.length}건</div>` +
+        list.slice(0, 200).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
+          <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(r.prog)} · ${+r.month.slice(5)}월</span></span>${sel(r.title, r.pts)}</div>`).join('')).join('');
+    };
+    box.innerHTML = `
+      <div class="card hero">
+        <div class="hint" style="margin:0 0 6px">${esc(monthsTxt)} 배정 기준 · 1인 평균 ${fmtP(avg)}점</div>
+        <div class="big">${fmtP(tot)}<small>점</small></div>
+        <p>배정 ${recs.length.toLocaleString()}건을 규칙대로 셌어요. ${unAll.length ? `<b>미분류 ${unAll.length}건</b>은 아래에서 점수를 정해 주세요(정하기 전엔 0점).` : '미분류는 없어요.'}
+        취소됐거나 편집기자가 없는 줄, 상태가 의뢰·배정(시작 전)인 줄은 뺐어요.</p>
+        <div style="margin-top:8px">${kindHTML}</div>
+      </div>
+      <div class="card ysec" style="overflow-x:auto">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">
+          <h2 style="flex:1;margin:0">개인별 점수</h2>
+          <label style="display:inline-flex;gap:6px;align-items:center;margin:0;font-weight:600;font-size:14px;cursor:pointer"><input type="checkbox" id="scRoles" ${scRoles ? 'checked' : ''} style="width:20px;height:20px"> 팀장·데스크·인제스트도 보기</label>
+          <button class="btn small" id="scCsv">엑셀 파일로 받기</button>
+        </div>
+        <div class="hint" style="margin:0 0 6px">이름을 누르면 그 사람의 배정 목록이 열리고, 한 건씩 점수를 바꿀 수 있어요. 근무일은 근무표의 일근·오출·야근·이슈편집 날이고, 근무일당 점수는 근무일이 5일 이상일 때만 계산해요.</div>
+        <table class="ytable"><thead><tr>${th('name', '이름')}${th('pts', '점수')}${levels.map(v => th('L' + v, v + '점')).join('')}${th('n', '배정')}${anyWS ? th('w', '근무일') + th('pd', '근무일당') : ''}</tr></thead>
+        <tbody>${shown.map(r => `<tr data-p="${esc(r.name)}" style="cursor:pointer"><td><b>${esc(r.name)}</b>${r.role ? `<span class="note">${esc(r.role)}</span>` : ''}${r.un ? `<span class="note">미분류 ${r.un}건</span>` : ''}</td>
+          <td><b>${fmtP(r.pts)}</b></td>${levels.map(v => `<td>${r.by[v] || 0}</td>`).join('')}<td>${r.n}</td>
+          ${anyWS ? `<td>${r.w >= 0 ? r.w : '<span class="note">근무표에 없음</span>'}</td><td>${r.pd >= 0 ? r.pd.toFixed(2) : '-'}</td>` : ''}</tr>
+          ${scOpen.has(r.name) ? `<tr><td colspan="${4 + levels.length + (anyWS ? 2 : 0)}" style="text-align:left;white-space:normal">${detail(r)}</td></tr>` : ''}`).join('')}</tbody></table>
+      </div>
+      ${unAll.length ? `<div class="card ysec"><h2>미분류 ${unAll.length}건</h2><div class="hint">규칙에 안 걸린 제목이에요. 점수를 고르면 같은 제목은 모두 그 점수가 돼요. 자주 나오는 말이면 아래 "점수 규칙 고치기"에 넣는 게 편해요.</div>
+        ${[...new Map(unAll.map(r => [nzT(r.title), r])).values()].slice(0, 300).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
+          <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(canon(r.ed, roster) || r.ed)} · ${esc(r.prog)}</span></span>${sel(r.title, null)}</div>`).join('')}</div>` : ''}`;
+    box.querySelectorAll('th[data-k]').forEach(t => t.onclick = () => { const kk = t.dataset.k; scSort = { k: kk, dir: scSort.k === kk ? -scSort.dir : (kk === 'name' ? 1 : -1) }; renderScoreBody(); });
+    box.querySelectorAll('tr[data-p]').forEach(t => t.onclick = () => { const n = t.dataset.p; scOpen.has(n) ? scOpen.delete(n) : scOpen.add(n); renderScoreBody(); });
+    box.querySelectorAll('select[data-ov]').forEach(s2 => { s2.onclick = e => e.stopPropagation(); s2.onchange = () => { setOv(s2.dataset.ov, s2.value); renderScoreBody(); }; });
+    $('#scRoles').onchange = e => { scRoles = e.target.checked; renderScoreBody(); };
+    $('#scCsv').onclick = () => {
+      const head = ['이름', '역할', '점수', ...levels.map(v => v + '점 건수'), '미분류', '배정 건수', '근무일', '근무일당 점수'];
+      const lines = [head, ...shown.map(r => [r.name, r.role, fmtP(r.pts), ...levels.map(v => r.by[v] || 0), r.un, r.n, r.w >= 0 ? r.w : '', r.pd >= 0 ? r.pd.toFixed(2) : ''])];
+      const csv = '﻿' + lines.map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `편집 점수표 ${[...scSel].sort().join('_')}.csv`; a.click();
+    };
+  }
+
   load();
   loadSchedule();
   setInterval(() => { if (!document.hidden){ load(); } }, 10 * 60 * 1000);
+}
+
+/* ================= 점수표: 배정 엑셀 분류 ================= */
+const SCORE_RULES_DEFAULT = `# 점수 | 종류 | 제목에서 찾을 말 (쉼표로 구분, 띄어쓰기는 무시)
+# [*리] 처럼 대괄호로 쓰면 제목 앞 말머리에서 찾아요. * 는 아무 글자나.
+# 위에서부터 차례로 보고, 처음 맞는 줄의 점수를 줘요.
+0   | 테스트·우리 팀 아님 | 서버테스트, 서버 테스트, 오디오테스트, 오디오 테스트, 중CM, 필러, 시사용, 편집의뢰용, 굿모닝연예, 핫토픽
+0.1 | 수정·추가 | 뉴미 수정, 뉴미수정, 뉴미디어 수정, 뉴미디어용 수정, 수퍼 수정, 자막 수정, 오디오 수정, 오디오 추가, 추가 오디오, 새 오디오, 문장 수정, 문장 새로, 리 수정, 싱크, cg 수정, 통보기 수정, 자료화면 교체, [*수정*], (수정)
+0.1 | 주요뉴스·밤사이 | 모닝 주요, 모닝주요, 12시 주요, 12시주요, 주요뉴스, [뉴블주요*], 네트워크 참여, 밤사이
+1   | 인트로 | 인트로
+0.5 | 코너 | 뉴스딱, 생생지구촌, 친절한경제, 파워스포츠, 알찬뉴스, 클로징, 생생주간베스트
+0.5 | 밑그림·반제품 | 밑그림, 반제품, [*앵설], 시황, 날씨, 타이틀
+1   | 중계 | [*중], [*중계], [*mng], [*lte], [*화상], [*전화*], [*연결], 전화연결, 중계
+0.5 | 출연·MC | [*출], [*출연], 출연, [*mc]
+1   | 리포트 | [*단독], [*리], [*리직통], [*리포트], 월드리포트, [*pt], [*시그널], [르포], [한반도포커스], [경제], [*자막뉴스], [*특보*], [영상구성], [*엥맨], [뉴블*]
+0.5 | 단신 | [*단], [*단신]`;
+const nzT = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+function headTags(title){
+  let t = String(title || '').trim().replace(/【/g, '[').replace(/^(?:!!.*?!!|★.*?★)\s*/, '').replace(/^[^\[\(가-힣0-9A-Za-z]+/, '');
+  t = t.replace(/^\((?:수정|[^)]{0,10}(?:엠바고|이후 ?출고))\)\s*/, '').replace(/^(?:NG|삭제)+/, '');
+  const tags = [];
+  for (;;){
+    const m = t.match(/^\[([^\]]{0,30})\]?\s*/);
+    if (m && t[0] === '['){ tags.push(...m[1].split(/[\/,·_]/)); t = t.slice(m[0].length); continue; }
+    break;
+  }
+  if (!tags.length){ const m = t.match(/^([0-9가-힣A-Za-z]{1,5})\s*(?:\)|\/\/?)/); if (m) tags.push(m[1]); }
+  return tags.map(x => nzT(x).replace(/[①-⑳0-9.\-]+$/, '').replace(/^[^0-9가-힣a-z]+/, '')).filter(Boolean);
+}
+function parseScoreRules(txt){
+  const out = [];
+  for (const line of String(txt || '').split('\n')){
+    const l = line.trim(); if (!l || l.startsWith('#')) continue;
+    const [p, name, pats] = l.split('|').map(x => x && x.trim());
+    const pts = parseFloat(p); if (isNaN(pts) || !pats) continue;
+    const ms = pats.split(',').map(x => x.trim()).filter(Boolean).map(x => {
+      const m = x.match(/^\[(.+)\]$/);
+      if (m) return { tag: true, src: x, re: new RegExp('^' + nzT(m[1]).replace(/[.+?^${}()|\\]/g, '\\$&').replace(/\*/g, '.*') + '$') };
+      return { tag: false, src: x, s: nzT(x) };
+    });
+    out.push({ pts, name: name || String(pts), ms });
+  }
+  return out;
+}
+function classifyItem(title, rules){
+  const t = nzT(title), tags = headTags(title);
+  for (const r of rules) for (const m of r.ms){
+    if (m.tag ? tags.some(x => m.re.test(x)) : t.includes(m.s)) return { pts: r.pts, name: r.name, hit: m.src };
+  }
+  return null;
+}
+// 배정 엑셀 한 장(행 배열) → 기록. 머리줄에서 열 위치를 찾음
+function parseAssignRows(rows){
+  const hi = rows.findIndex(r => r && r.some(c => String(c).trim() === '편집기자'));
+  if (hi < 0) return null;
+  const h = rows[hi].map(c => String(c || '').trim()), col = n => h.indexOf(n);
+  const C = { ed: col('편집기자'), title: col('제목'), prog: col('프로그램명'), dept: col('취재부서'), st: col('편집상태'),
+    req: col('의뢰'), start: col('시작'), cancel: col('취소구분') };
+  const out = [];
+  for (const r of rows.slice(hi + 1)){
+    if (!r) continue;
+    const g = k => C[k] >= 0 ? String(r[C[k]] == null ? '' : r[C[k]]).trim() : '';
+    if (!g('title') && !g('ed')) continue;
+    out.push({ ed: g('ed'), title: g('title'), prog: g('prog'), dept: g('dept'), st: g('st'), req: g('req'), start: g('start'), cancel: g('cancel') });
+  }
+  return out;
 }
 
 /* ================= 비밀번호 잠금 ================= */
