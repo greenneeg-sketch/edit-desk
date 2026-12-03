@@ -1593,9 +1593,9 @@ function startApp(DEF){
         if (!r.ed || r.cancel || /^(의뢰|배정)$/.test(r.st)) continue;   // 배정 안 됐거나 취소·시작 전은 빼요
         const o = ov[nzT(r.title)];
         const rv = rs.get(r);
-        const c = o !== undefined ? { pts: o, name: '직접 지정', hit: '' }
-          : rv ? { pts: resendPts(), name: '재송(앞서 편집한 리포트와 같은 기사)', hit: '' } : classifyItem(r.title, scRules);
-        recs.push({ ...r, month: m, pts: c ? c.pts : null, kind: c ? c.name : '미분류', src: rv ? rv.src.title + ' · ' + (canon(rv.src.ed, roster) || rv.src.ed) : '' });
+        const base = rv ? { pts: resendPts(), name: '재송(앞서 편집한 리포트와 같은 기사)', hit: '' } : classifyItem(r.title, scRules);
+        const c = o !== undefined ? { pts: o, name: '직접 지정', hit: '' } : base;
+        recs.push({ ...r, month: m, pts: c ? c.pts : null, base: base ? base.pts : null, kind: c ? c.name : '미분류', src: rv ? rv.src.title + ' · ' + (canon(rv.src.ed, roster) || rv.src.ed) : '' });
       }
     }
     return recs;
@@ -1644,13 +1644,15 @@ function startApp(DEF){
     const kinds = {}; recs.forEach(r => { const key = r.kind + '|' + (r.pts === null ? '' : r.pts); kinds[key] = (kinds[key] || 0) + 1; });
     const kindHTML = Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([key, c]) => { const [nm, p] = key.split('|');
       return `<span class="tag" style="margin:3px 4px 3px 0;background:var(--panel-2);color:var(--text)">${esc(nm)}${p !== '' ? ` ${p}점` : ''} · ${c.toLocaleString()}</span>`; }).join('');
-    const sel = (title, cur) => `<select data-ov="${esc(title)}" aria-label="점수 바꾸기" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px">
-      <option value="">${cur === null ? '미정' : '규칙대로'}</option>${[1, 0.5, 0.1, 0].map(v => `<option value="${v}" ${scOv()[nzT(title)] === v ? 'selected' : ''}>${v}점</option>`).join('')}</select>`;
+    // 지금 점수가 바로 보이게. 규칙 점수로 되돌리면 직접 지정은 지워짐
+    const sel = r => { const vals = [...new Set([1, 0.5, 0.1, 0, ...(r.base !== null ? [r.base] : [])])].sort((a, b) => b - a);
+      return `<select data-ov="${esc(r.title)}" data-base="${r.base === null ? '' : r.base}" aria-label="점수 바꾸기" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px;font-weight:700${r.pts !== r.base ? ';border-color:var(--playhead)' : ''}">
+      ${r.pts === null ? '<option value="" selected>미정</option>' : ''}${vals.map(v => `<option value="${v}" ${r.pts === v ? 'selected' : ''}>${v}점${r.pts !== r.base && v === r.base ? ' (규칙)' : ''}</option>`).join('')}</select>`; };
     const detail = p => {
       const g = {}; p.list.forEach(r => { const key = r.kind + (r.pts === null ? '' : ` ${r.pts}점`); (g[key] = g[key] || []).push(r); });
       return Object.entries(g).sort((a, b) => b[1].length - a[1].length).map(([key, list]) => `<div class="group-title">${esc(key)} · ${list.length}건</div>` +
         list.slice(0, 200).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
-          <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(r.prog)} · ${+r.month.slice(5)}월${r.d ? ' ' + r.d + '일' : ''}${r.src ? ` · 원래 리포트: ${esc(r.src)}` : ''}</span></span>${sel(r.title, r.pts)}</div>`).join('')).join('');
+          <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(r.prog)} · ${+r.month.slice(5)}월${r.d ? ' ' + r.d + '일' : ''}${r.src ? ` · 원래 리포트: ${esc(r.src)}` : ''}${r.pts !== r.base ? ' · 직접 바꿈' : ''}</span></span>${sel(r)}</div>`).join('')).join('');
     };
     box.innerHTML = `
       <div class="card hero">
@@ -1675,10 +1677,10 @@ function startApp(DEF){
       </div>
       ${unAll.length ? `<div class="card ysec"><h2>미분류 ${unAll.length}건</h2><div class="hint">규칙에 안 걸린 제목이에요. 점수를 고르면 같은 제목은 모두 그 점수가 돼요. 자주 나오는 말이면 아래 "점수 규칙 고치기"에 넣는 게 편해요.</div>
         ${[...new Map(unAll.map(r => [nzT(r.title), r])).values()].slice(0, 300).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
-          <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(canon(r.ed, roster) || r.ed)} · ${esc(r.prog)}</span></span>${sel(r.title, null)}</div>`).join('')}</div>` : ''}`;
+          <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(canon(r.ed, roster) || r.ed)} · ${esc(r.prog)}</span></span>${sel(r)}</div>`).join('')}</div>` : ''}`;
     box.querySelectorAll('th[data-k]').forEach(t => t.onclick = () => { const kk = t.dataset.k; scSort = { k: kk, dir: scSort.k === kk ? -scSort.dir : (kk === 'name' ? 1 : -1) }; renderScoreBody(); });
     box.querySelectorAll('tr[data-p]').forEach(t => t.onclick = () => { const n = t.dataset.p; scOpen.has(n) ? scOpen.delete(n) : scOpen.add(n); renderScoreBody(); });
-    box.querySelectorAll('select[data-ov]').forEach(s2 => { s2.onclick = e => e.stopPropagation(); s2.onchange = () => { setOv(s2.dataset.ov, s2.value); renderScoreBody(); }; });
+    box.querySelectorAll('select[data-ov]').forEach(s2 => { s2.onclick = e => e.stopPropagation(); s2.onchange = () => { setOv(s2.dataset.ov, s2.value !== '' && s2.value === s2.dataset.base ? '' : s2.value); renderScoreBody(); }; });
     $('#scRoles').onchange = e => { scRoles = e.target.checked; renderScoreBody(); };
     $('#scCsv').onclick = () => {
       const head = ['이름', '역할', '점수', ...levels.map(v => v + '점 건수'), '미분류', '배정 건수', '근무일', '근무일당 점수'];
