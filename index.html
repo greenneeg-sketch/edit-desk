@@ -157,11 +157,14 @@
   .ysec .hint{margin:0 0 12px}
   .cols{display:flex;align-items:flex-end;gap:4px;height:170px;padding-top:18px;border-bottom:1px solid var(--line-2)}
   .cols .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;position:relative;gap:2px}
+  .cols .c .prev{position:absolute;left:-1px;right:-1px;height:0;border-top:2px dashed var(--text);opacity:.75;z-index:1}
   .cols .c .v{position:absolute;top:-18px;left:-8px;right:-8px;text-align:center;font-size:12px;font-weight:700;color:var(--text);white-space:nowrap}
   .cols .seg-n{background:var(--sub);border-radius:4px 4px 0 0}
   .cols .v b{font-weight:700}
   .cols .v .full{display:none}
   @media (min-width:600px){ .cols .v .full{display:inline} .cols .v .short{display:none} }
+  @media (max-width:599px){ .cols:not(.thin) .c .v:not(.keep){display:none} }
+  .ytable td .note{display:block;font-size:11px;font-weight:600;color:var(--sub);margin-top:2px}
   .cols .seg-r{background:var(--line-2);background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.35) 0 3px,transparent 3px 6px)}
   .cols.thin{height:110px;gap:2px}
   .xlab{display:flex;gap:4px;margin-top:6px}
@@ -295,6 +298,7 @@
 
   <!-- 연간 -->
   <section id="tab-year">
+    <div class="seg" id="yearSeg"></div>
     <div class="seg" id="yearProgSeg">
       <button data-g="" class="on">전체</button>
       <button data-g="모닝와이드">모닝와이드</button>
@@ -1054,57 +1058,137 @@ function startApp(DEF){
     bindRows(box);
   }
   /* ---- 연간 리포트 ---- */
-  let yearItems = null, yearLoading = false, yearProg = '', yearSort = { k: 'n', dir: -1 };
+  (function(){ const y = new Date(Date.now() + KST).getUTCFullYear();
+    $('#yearSeg').innerHTML = [y, y - 1].map((v, i) => `<button data-y="${v}" class="${i ? '' : 'on'}">${v}년</button>`).join(''); })();
+  // 연도별 데이터: { items, sched: [12개월 근무표 | null], schedState: 'idle'|'loading'|'done' }
+  const yearData = {};
+  const thisYear = new Date(Date.now() + KST).getUTCFullYear();
+  let yearSel = thisYear, yearProg = '', yearSort = { k: 'n', dir: -1 };
   seg('#yearProgSeg', 'g', v => { yearProg = v; renderYear(); });
-  async function loadYear(){
-    if (yearItems || yearLoading){ if (yearItems) renderYear(); return; }
-    yearLoading = true;
-    const year = new Date(Date.now() + KST).getUTCFullYear();
-    const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  seg('#yearSeg', 'y', v => { yearSel = +v; loadYear(); });
+
+  async function loadYearItems(y){
+    if (yearData[y] && yearData[y].items) return yearData[y];
+    const months = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
     const got = await Promise.all(months.map(m => fetch(`data/archive/${m}.json?v=${Math.floor(Date.now() / 600000)}`)
       .then(r => r.ok ? r.json() : null).catch(() => null)));
     const map = new Map();
     got.forEach(j => j && Object.values(j.articles || {}).forEach(a => map.set(a.id, a)));
-    items.forEach(a => map.set(a.id, a));   // 최근 3개월은 현재 데이터가 우선
-    const y0 = Date.UTC(year, 0, 1) - KST, y1 = Date.UTC(year + 1, 0, 1) - KST;
-    yearItems = [...map.values()].filter(a => a.t >= y0 && a.t < y1);
-    yearItems.year = year;
-    yearLoading = false;
+    items.forEach(a => map.set(a.id, a));
+    const y0 = Date.UTC(y, 0, 1) - KST, y1 = Date.UTC(y + 1, 0, 1) - KST;
+    yearData[y] = Object.assign(yearData[y] || {}, { items: [...map.values()].filter(a => a.t >= y0 && a.t < y1), schedState: (yearData[y] || {}).schedState || 'idle' });
+    return yearData[y];
+  }
+  async function loadYearSched(y){
+    const d = yearData[y];
+    if (!d || d.schedState !== 'idle') return;
+    const id = sheetIdFrom(cfg('sheet'));
+    if (!id){ d.schedState = 'done'; d.sched = null; return; }
+    d.schedState = 'loading';
+    const last = y < thisYear ? 12 : new Date(Date.now() + KST).getUTCMonth() + 1;
+    d.sched = await Promise.all(Array.from({ length: 12 }, (_, i) => i < last ? fetchMonth(id, y, i + 1).catch(() => null) : null));
+    d.schedState = 'done';
+  }
+  async function loadYear(){
+    $('#yearBody').innerHTML = '<div class="empty">불러오는 중이에요.</div>';
+    await Promise.all([loadYearItems(yearSel), loadYearItems(yearSel - 1)]);
+    renderYear();
+    // 근무표는 시간이 걸려서 숫자를 먼저 보여주고 이어서 채움
+    await Promise.all([loadYearSched(yearSel), loadYearSched(yearSel - 1)]);
     renderYear();
   }
+
+  // 근무표로 편집 근무일 계산: 일근·오출·야근·이슈 중 그달 역할(팀장·데스크·인제스트)이나 그날 데스크가 아닌 날
+  function workStats(y){
+    const d = yearData[y];
+    if (!d || !d.sched || !d.sched.some(Boolean)) return null;
+    const today = ymd(Date.now());
+    const person = {}, teamDays = Array(12).fill(0), roleMonths = {}, monthsRead = [];
+    const present = {};   // present[이름] = 근무표 줄에 한 번이라도 나온 달들 (스포츠처럼 별도 근무표인 사람은 없음)
+    d.sched.forEach((mo, i) => {
+      if (!mo) return;
+      monthsRead.push(i);
+      Object.keys(mo.roles).forEach(n => (roleMonths[n] = roleMonths[n] || new Set()).add(i));
+      const pre = `${y}-${String(i + 1).padStart(2, '0')}`;
+      for (const [key, map] of Object.entries(mo.days)){
+        if (!key.startsWith(pre) || key >= today) continue;
+        const desk = mo.desks[key] || [];
+        for (const [n, sh] of Object.entries(map)){
+          const c = canon(n, roster) || n;
+          (present[c] = present[c] || new Set()).add(i);
+          if (!WORKING.includes(sh) || mo.roles[n] || desk.includes(n)) continue;
+          person[c] = (person[c] || 0) + 1; teamDays[i]++;
+        }
+      }
+    });
+    return { person, teamDays, roleMonths, monthsRead, present };
+  }
+
   function renderYear(){
     const box = $('#yearBody');
-    if (!yearItems){ box.innerHTML = '<div class="empty">불러오는 중이에요.</div>'; return; }
-    const year = yearItems.year;
-    const all = yearItems.filter(v => !yearProg || v.progs.includes(yearProg));
+    const D = yearData[yearSel];
+    if (!D || !D.items){ box.innerHTML = '<div class="empty">불러오는 중이에요.</div>'; return; }
+    const year = yearSel;
+    const byProg = list => list.filter(v => !yearProg || v.progs.includes(yearProg));
+    const all = byProg(D.items);
     const cred = all.filter(v => v.editors.length);
     const nNew = cred.filter(v => !v.re).length, nRe = cred.length - nNew;
-    if (!cred.length){ box.innerHTML = '<div class="empty">아직 모인 데이터가 없어요.</div>'; return; }
+    if (!cred.length){ box.innerHTML = `<div class="empty">${year}년 데이터가 아직 없어요.</div>`; return; }
     const first = Math.min(...cred.map(v => v.t)), last = Math.max(...cred.map(v => v.t));
     const spanDays = Math.max(1, Math.round((kstDayStart(last) - kstDayStart(first)) / DAY) + 1);
-    const people = countBy(cred, roster, 0, Infinity, '').filter(r => r.n + r.r > 0 || roster.members.includes(r.name));
     const missPct = Math.round((all.length - cred.length) / Math.max(1, all.length) * 100);
-    const kd = ms => { const d = new Date(ms + KST); return { m: d.getUTCMonth(), h: d.getUTCHours(), w: (d.getUTCDay() + 6) % 7 }; };
+    const kd = ms => { const d = new Date(ms + KST); return { m: d.getUTCMonth(), h: d.getUTCHours(), w: (d.getUTCDay() + 6) % 7, doy: Math.floor((ms - (Date.UTC(d.getUTCFullYear(), 0, 1) - KST)) / DAY) }; };
+    const W = workStats(year), schedLoading = D.schedState === 'loading';
+
+    // 작년 같은 기간
+    const P = yearData[year - 1], Wp = workStats(year - 1);
+    const doyNow = year === thisYear ? kd(Date.now()).doy : 999;
+    const pCred = P && P.items ? byProg(P.items).filter(v => v.editors.length && kd(v.t).doy < doyNow) : [];
+    const pNew = pCred.filter(v => !v.re).length;
+    const cmp = (a, b) => b ? `${a >= b ? '+' : ''}${Math.round((a - b) / b * 100)}%` : '';
+    const curNewYTD = cred.filter(v => !v.re && kd(v.t).doy < doyNow).length;
 
     // 월별
-    const mN = Array(12).fill(0), mR = Array(12).fill(0);
+    const mN = Array(12).fill(0), mR = Array(12).fill(0), pM = Array(12).fill(0), pMN = Array(12).fill(0);
     cred.forEach(v => { const { m } = kd(v.t); v.re ? mR[m]++ : mN[m]++; });
-    const mMax = Math.max(1, ...mN.map((n, i) => n + mR[i]));
-    const curM = new Date(Date.now() + KST).getUTCMonth();
+    if (P && P.items) byProg(P.items).filter(v => v.editors.length).forEach(v => { const { m } = kd(v.t); pM[m]++; if (!v.re) pMN[m]++; });
+    const hasPrev = pM.some(Boolean);
+    const mMax = Math.max(1, ...mN.map((n, i) => n + mR[i]), ...pM);
+    const curM = year === thisYear ? kd(Date.now()).m : 12;
+    const fmtShort = n => n >= 1000 ? (n / 1000).toFixed(1) + '천' : n;
+    const busiestIdx = mN.map((n, i) => [n + mR[i], i]).sort((a, b) => b[0] - a[0])[0][1];
     const monthCols = mN.map((n, i) => {
       const tot = n + mR[i];
-      return `<div class="c" title="${i + 1}월: 신규 ${n}건, 재편집 ${mR[i]}건">${tot ? `<span class="v"><b class="full">${tot.toLocaleString()}</b><b class="short">${tot >= 1000 ? (tot / 1000).toFixed(1) + '천' : tot}</b></span>` : ''}
+      return `<div class="c" title="${i + 1}월: 신규 ${n}건, 재편집 ${mR[i]}건${hasPrev ? `, 작년 ${pM[i]}건` : ''}">${tot ? `<span class="v${i === busiestIdx ? ' keep' : ''}"><b class="full">${tot.toLocaleString()}</b><b class="short">${fmtShort(tot)}</b></span>` : ''}
+        ${hasPrev && pM[i] ? `<span class="prev" style="bottom:${pM[i] / mMax * 100}%"></span>` : ''}
         <i class="seg-r" style="height:${mR[i] / mMax * 100}%"></i><i class="seg-n" style="height:${n / mMax * 100}%;${mR[i] ? 'border-radius:0' : ''}"></i></div>`;
     }).join('');
     const busiest = mN.map((n, i) => [n + mR[i], i]).sort((a, b) => b[0] - a[0])[0];
+    // 편집 인원 1인 1일 신규 (월별)
+    // 분자: 그달 근무표에 있던 사람이 편집한 신규 (근무표 밖 인원의 기사는 빼야 분모와 맞음)
+    const inSched = (v, w) => v.editors.some(e => { const c = canon(e, roster) || e; return w.present[c] && w.present[c].has(kd(v.t).m); });
+    const mNs = Array(12).fill(0);
+    if (W) cred.forEach(v => { if (!v.re && inSched(v, W)) mNs[kd(v.t).m]++; });
+    const perDayM = W ? mNs.map((n, i) => W.teamDays[i] ? n / W.teamDays[i] : null) : null;
+    const totTeamDays = W ? W.teamDays.reduce((a, b) => a + b, 0) : 0;
+    const monthsWithDays = W ? W.teamDays.map((d, i) => d ? i : -1).filter(i => i >= 0) : [];
+    const newInSchedMonths = W ? monthsWithDays.reduce((a, i) => a + mNs[i], 0) : 0;
+    const perDay = totTeamDays ? newInSchedMonths / totTeamDays : null;
+    let perDayPrev = null;
+    if (Wp && P && P.items){
+      const td = Wp.teamDays.reduce((a, b, i) => a + (i <= Math.min(curM, 11) ? b : 0), 0);
+      const nn = byProg(P.items).filter(v => v.editors.length && !v.re && kd(v.t).m <= Math.min(curM, 11) && inSched(v, Wp)).length;
+      perDayPrev = td ? nn / td : null;
+    }
 
     // 프로그램별
     const progs = ['8뉴스', '모닝와이드', '나이트라인', '오뉴스', 'D리포트'];
     const pRows = progs.map(p => { const l = cred.filter(v => v.progs.includes(p)); const r = l.filter(v => v.re).length; return [p, l.length - r, r]; })
       .filter(x => x[1] + x[2]).sort((a, b) => (b[1] + b[2]) - (a[1] + a[2]));
     const pMax = Math.max(1, ...pRows.map(x => x[1] + x[2]));
+    const hatch = 'background-color:var(--line-2);background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.35) 0 3px,transparent 3px 6px)';
     const progHTML = pRows.map(([p, n, r]) => `<div class="hb" title="${p}: 신규 ${n}건, 재편집 ${r}건"><span class="l">${p}</span>
-      <span class="t"><i style="width:${n / pMax * 100}%;background:var(--sub);border-radius:${r ? '0' : '0 4px 4px 0'}"></i><i class="seg-r" style="width:${r / pMax * 100}%;background-color:var(--line-2);background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.35) 0 3px,transparent 3px 6px)"></i></span>
+      <span class="t"><i style="width:${n / pMax * 100}%;background:var(--sub);border-radius:${r ? '0' : '0 4px 4px 0'}"></i><i style="width:${r / pMax * 100}%;${hatch}"></i></span>
       <span class="n">${(n + r).toLocaleString()}</span></div>`).join('');
 
     // 분야별 (신규)
@@ -1116,7 +1200,7 @@ function startApp(DEF){
       <span class="t"><i style="width:${n / fMax * 100}%;background:${FIELDS[k] ? FIELDS[k].color : 'var(--clip-none)'};border-radius:0 4px 4px 0"></i></span>
       <span class="n">${Math.round(n / nNew * 100)}%</span></div>`).join('');
 
-    // 시간대·요일 (신규, 기사 게시 시각 기준)
+    // 시간대·요일 (신규)
     const hC = Array(24).fill(0), wC = Array(7).fill(0);
     cred.filter(v => !v.re).forEach(v => { const k = kd(v.t); hC[k.h]++; wC[k.w]++; });
     const hMax = Math.max(1, ...hC), wMax = Math.max(1, ...wC);
@@ -1126,38 +1210,51 @@ function startApp(DEF){
     const nightShare = Math.round((hC.slice(21).reduce((a, b) => a + b, 0) + hC.slice(0, 6).reduce((a, b) => a + b, 0)) / Math.max(1, nNew) * 100);
     const weekendShare = Math.round((wC[5] + wC[6]) / Math.max(1, nNew) * 100);
 
-    // 개인별 표
-    const monthsActive = Math.max(1, (last - first) / (30.44 * DAY));
+    // 개인별
+    const people = countBy(cred, roster, 0, Infinity, '').filter(r => r.n + r.r > 0 || roster.members.includes(r.name));
+    const roleNote = name => {
+      if (!W || !W.roleMonths[name]) return '';
+      const ms = [...W.roleMonths[name]].sort((a, b) => a - b), role = (yearData[year].sched.find(mo => mo && mo.roles[name]) || { roles: {} }).roles[name];
+      const span = ms.length === 1 ? `${ms[0] + 1}월` : (ms[ms.length - 1] - ms[0] + 1 === ms.length ? `${ms[0] + 1}~${ms[ms.length - 1] + 1}월` : ms.map(m => m + 1).join('·') + '월');
+      return `${role}(${span})`;
+    };
     const pr = people.map(r => {
       const byF = {}; r.items.filter(v => !v.re).forEach(v => { const f = cateField(v.cate); if (f) byF[f] = (byF[f] || 0) + 1; });
       const top = Object.entries(byF).sort((a, b) => b[1] - a[1])[0];
       const p8 = r.items.filter(v => v.progs.includes('8뉴스')).length;
-      return { name: r.name, n: r.n, r: r.r, t: r.n + r.r, mo: r.n / monthsActive,
+      const pm = W && W.present[r.name];
+      const w = W ? (W.person[r.name] || 0) : null;
+      const nIn = pm ? r.items.filter(v => !v.re && pm.has(kd(v.t).m)).length : 0;
+      const note = [roleNote(r.name), W && !pm ? '근무표에 없음' : ''].filter(Boolean).join(', ');
+      return { name: r.name, n: r.n, r: r.r, t: r.n + r.r, w: pm ? w : -1, pd: pm && w >= 20 ? nIn / w : -1, note,
         top: top ? FIELDS[top[0]].label : '-', topPct: top ? Math.round(top[1] / Math.max(1, r.n) * 100) : 0,
         p8: Math.round(p8 / Math.max(1, r.n + r.r) * 100) };
     });
     const k = yearSort.k, dir = yearSort.dir;
-    // dir: 1 오름차순, -1 내림차순
     pr.sort((a, b) => (k === 'name' ? a.name.localeCompare(b.name, 'ko') : (a[k] - b[k])) * dir || a.name.localeCompare(b.name, 'ko'));
-    const cols = [['name', '이름'], ['n', '신규'], ['r', '재편집'], ['t', '합계'], ['mo', '월평균 신규'], ['topPct', '주 분야'], ['p8', '8뉴스 비중']];
+    const cols = [['name', '이름'], ['n', '신규'], ['r', '재편집'], ['t', '합계'], ...(W ? [['w', '편집 근무일'], ['pd', '근무일당 신규']] : []), ['topPct', '주 분야'], ['p8', '8뉴스 비중']];
     const th = cols.map(([key, label]) => `<th data-k="${key}" ${k === key ? `aria-sort="${dir < 0 ? 'descending' : 'ascending'}"` : ''} tabindex="0">${label}${k === key ? (dir < 0 ? ' ▼' : ' ▲') : ''}</th>`).join('');
-    const avgN = pr.length ? pr.reduce((a, b) => a + b.n, 0) / pr.length : 0;
-    const rowsHTML = pr.map(x => `<tr><td>${esc(x.name)}</td><td>${x.n.toLocaleString()}</td><td>${x.r.toLocaleString()}</td><td>${x.t.toLocaleString()}</td>
-      <td>${x.mo.toFixed(1)}</td><td>${x.top}${x.top !== '-' ? ` ${x.topPct}%` : ''}</td><td>${x.p8}%</td></tr>`).join('');
+    const rowsHTML = pr.map(x => `<tr><td>${esc(x.name)}${x.note ? `<span class="note">${esc(x.note)}</span>` : ''}</td><td>${x.n.toLocaleString()}</td><td>${x.r.toLocaleString()}</td><td>${x.t.toLocaleString()}</td>
+      ${W ? `<td>${x.w >= 0 ? x.w : '-'}</td><td>${x.pd >= 0 ? x.pd.toFixed(2) : '-'}</td>` : ''}
+      <td>${x.top}${x.top !== '-' ? ` ${x.topPct}%` : ''}</td><td>${x.p8}%</td></tr>`).join('');
 
     const fmtD = ms => { const d = new Date(ms + KST); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
+    const ytdLabel = year === thisYear ? '작년 같은 기간' : '작년';
     box.innerHTML = `
       <div class="card hero">
         <div class="hint" style="margin:0 0 6px">${year}년 ${yearProg || '전체 프로그램'} · ${fmtD(first)}~${fmtD(last)}</div>
         <div class="big">${cred.length.toLocaleString()}<small>건</small></div>
         <p>영상편집팀이 편집한 리포트예요. 신규 <b>${nNew.toLocaleString()}</b>건, 재편집 <b>${nRe.toLocaleString()}</b>건(${Math.round(nRe / cred.length * 100)}%).
         하루 평균 ${(cred.length / spanDays).toFixed(1)}건, 가장 바빴던 달은 ${busiest[1] + 1}월(${busiest[0].toLocaleString()}건)이에요.</p>
+        ${pNew ? `<p>신규 건수는 ${ytdLabel}(${pNew.toLocaleString()}건)보다 <b>${cmp(curNewYTD, pNew)}</b>.</p>` : ''}
+        ${perDay !== null ? `<p>편집 근무 1일에 1인이 맡은 신규는 평균 <b>${perDay.toFixed(2)}건</b>${perDayPrev ? `, ${ytdLabel} ${perDayPrev.toFixed(2)}건보다 <b>${cmp(perDay, perDayPrev)}</b>` : ''}이에요. (근무표 ${W.monthsRead.length}개월 기준, 팀장·데스크·인제스트 제외)</p>` : schedLoading ? '<p>근무표 12개월을 읽는 중이에요. 근무일 기준 숫자가 곧 채워져요.</p>' : ''}
       </div>
       <div class="card ysec">
         <h2>월별 편집 건수</h2>
-        <div class="hint"><span class="legend"><i style="background:var(--sub)"></i>신규</span><span class="legend"><i style="background:var(--line-2);background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.35) 0 3px,transparent 3px 6px)"></i>재편집</span>${curM < 11 ? ` ${curM + 1}월은 진행 중이에요.` : ''}</div>
+        <div class="hint"><span class="legend"><i style="background:var(--sub)"></i>신규</span><span class="legend"><i style="${hatch}"></i>재편집</span>${hasPrev ? `<span class="legend"><i style="background:none;border-top:2px dashed var(--text);height:0;width:14px"></i>${year - 1}년 같은 달</span>` : ''}${curM < 11 && year === thisYear ? ` ${curM + 1}월은 진행 중이에요.` : ''}</div>
         <div class="cols" role="img" aria-label="월별 편집 건수 막대 그래프">${monthCols}</div>
         <div class="xlab">${mN.map((_, i) => `<span>${i + 1}</span>`).join('')}</div>
+        ${perDayM ? `<div class="hint" style="margin:14px 0 4px">편집 인원 1인 1일 신규</div><div class="xlab">${perDayM.map(v => `<span>${v === null ? '' : v.toFixed(1)}</span>`).join('')}</div>` : ''}
       </div>
       <div class="card ysec">
         <h2>프로그램별</h2>
@@ -1182,18 +1279,18 @@ function startApp(DEF){
       </div>
       <div class="card ysec">
         <h2>개인별</h2>
-        <div class="hint">제목을 누르면 정렬돼요. 1인 평균 신규 ${Math.round(avgN).toLocaleString()}건. 휴가·교육·근무조 차이는 반영되지 않은 단순 건수예요.</div>
+        <div class="hint">제목을 누르면 정렬돼요.${W ? ' 편집 근무일은 근무표에서 일근·오출·야근·이슈편집으로 일한 날이에요(그달 팀장·데스크·인제스트였던 날, 그날 데스크를 본 날은 빼요). 근무일당 신규는 근무표에 나온 달의 신규만 나누고, 근무일이 20일 미만이면 계산하지 않아요. 스포츠처럼 다른 근무표를 쓰는 사람은 "근무표에 없음"으로 표시돼요.' : schedLoading ? ' 근무일 기준 숫자는 근무표를 읽는 대로 채워져요.' : ''}</div>
         <div class="twrap"><table class="ytable"><thead><tr>${th}</tr></thead><tbody>${rowsHTML}</tbody></table></div>
         <button class="btn small ghost" id="yearCsv" style="margin-top:12px">이 표를 엑셀 파일로 받기</button>
       </div>
-      <div class="hint" style="margin:0 4px 12px">크레딧이 없는 기사(앵커 단신·연예 등, ${missPct}%)와 10시·12시 뉴스는 빠져 있어요. 재편집은 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사예요(8뉴스·오뉴스는 제목이 같을 때만).</div>`;
+      <div class="hint" style="margin:0 4px 12px">크레딧이 없는 기사(앵커 단신·연예 등, ${missPct}%)와 10시·12시 뉴스는 빠져 있어요. 재편집은 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사예요(8뉴스·오뉴스는 제목이 같을 때만). 프로그램 편성이 해마다 달라 작년 비교는 참고용이에요.</div>`;
     box.querySelectorAll('.ytable th').forEach(t => {
       const go = () => { const kk = t.dataset.k; yearSort = { k: kk, dir: yearSort.k === kk ? -yearSort.dir : (kk === 'name' ? 1 : -1) }; renderYear(); };
       t.onclick = go; t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } };
     });
     $('#yearCsv').onclick = () => {
-      const lines = [cols.map(c => c[1])].concat(pr.map(x => [x.name, x.n, x.r, x.t, x.mo.toFixed(1), x.top + (x.top !== '-' ? ` ${x.topPct}%` : ''), x.p8 + '%']));
-      const csv = '\ufeff' + lines.map(l => l.join(',')).join('\r\n');
+      const lines = [cols.map(c => c[1]).concat(['비고'])].concat(pr.map(x => [x.name, x.n, x.r, x.t, ...(W ? [x.w >= 0 ? x.w : '', x.pd >= 0 ? x.pd.toFixed(2) : ''] : []), x.top + (x.top !== '-' ? ` ${x.topPct}%` : ''), x.p8 + '%', x.note]));
+      const csv = '﻿' + lines.map(l => l.map(c => /[",\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(',')).join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       a.download = `편집건수_${year}년${yearProg ? '_' + yearProg : ''}.csv`;
@@ -1248,7 +1345,7 @@ function startApp(DEF){
 
 /* ================= 비밀번호 잠금 ================= */
 // 명단·근무표 주소는 비밀번호로 암호화되어 있음 (PBKDF2 + AES-GCM)
-const ENC = {"salt":"qeBLul8hvTujSKcnoGb9wg==","iv":"NZaJQaXkatCo3Z9B","iter":250000,"ct":"MLVIjxhRA03hkTMTB295l3lHIUlbwS2bb4PGISS2jjakTy49+HjtfS7YAaWkcBaR6HtPPSdeqAxN22My14xuxmiBbHMxj+nBuhLg8Yb/18FzXBlODBHyRbqKbW0f53bZgnAFeIWg3S4Pv3cBRDEo7axqpxxSE2oJA07qVQHwDbq4bumr9l671yU5nms36sL46LjtJqYx0UX080pxl6HbJ3Fm3GVQGdY/CSjJGZJ3XFQn+OC5QNUaVIlXFb7YMZs0cHF80WJDWPbOhm11PqN2fEeJXs+JnMsdXnjgCZptiR7/rE9rMbY7Gws85XnSt/iwrwsP1kqvLz7pQh+dnwvhgpJYk25ig2MJo5r21940mSGEFkZzYF/tVr/b4KOtRdt4wguKT8qxSoS5p7onnaMbo8Z1cJnQTpzyMZ3rs4LYL48VlIxpkpQ8Q/eRgLgIUcVwusWLX18PlWQoHprvRP4r6kRvkJAqIL3vEIX+9DTs8pL4oLJaSZG2CxWm0YKBtV6b9QrvaRc++SxoZpqalS3soY8/6S5o0Hfv3omK0ZbE3heAsQRQjFYTTE7cHF3NtaGh+mENJ4wCOmGfBXbmwPgzWp1ZNHV876F7s+wxOm0/Am5MyhCKpGRQ48u8/1AlrAPaAElGsCEMrlTanvWNxYoaFHGi+Jbbo6b82BafoPhWahqAkeRCWYLATEhuQm5KXFDqjEOJpRz/OOxPGKj7NnTGcbzRskON6dKNXYH8nssEmaWaOX4y5URKYbVPuzvbJxJGmViY26kr+VGOEfHEiFnnAHSnJPleJyBRwx6v3z5gYGHzwosFGiUrLDC7dtCtD+QlB2UzJIuN0qzQCDy1XWAQ2XVTQNKggTB0npq+IQ4rTfvM7P0p4kiqZyIQKqrCDuIz2zwncuSxKlCV+KH8LzZNJDzSdneq0BWzzSc/tCGGJz8qOgLU0KtgcFvijYVhpvR6/zc4x4jPFs/zGa7didb1GSDSwSfWW4vMoXqboFrXNT09v3ZgPJd+CvD3rKBPH9PG+aSus19v/Ujvr7EHddYfScQlBeXt/7uc85l1bCBGdHIQC1KS7N4/Aysy3UAWSFfxPjgIaybTWN2xRHrsOL4BNOt0nT7tTGehXzp3ooQlk9UoZi+7kw6oclhm5EhkD8PTTC6oYSX5JiLjO13kcdhVukfT0xQQe+tP1iw/WGObtKIr2mbLwSYSE54SrMv7Qbttn30xE78+vAD+FP83/TPtpZ+fBhglaaz4fxkqaeE8U1OKgXI8kI1c2gt7iBbpiNyWV1cOx7exSSjjGgUkNImc9Fx4BI3PBQCcUVvKwDLHLAZFARBj5vMPveIU9e6twd57Y7na+evyqRWsc4CNxt11pYpU0hZq3BvHIFKvH7Axy6rieokTxHlx0hX1lCyvPlJbKy2hoN9nZIJh9scth6ptpg9kE6YJI+LVsF9NzfqeSvnsa+JD0pzdy+FEryRYcB1IAkxVuXIq57nz2CaH8eH5xDSKosRtP/g97qgtDNRLrh0eDhCp3WNFgn5bhz2VPxE2IOfr499l"};
+const ENC = {"salt":"OaH+ig5NSWGkh0DtSDDdtg==","iv":"Owblu00PmRixZOhc","iter":250000,"ct":"WB5J1nzp6NRdn8DlvqwWKF0i9YvXl4UUzOio+ALRTS+fTYPkNd/Qlsg5l32kFbC0BA2oFWW8q7yzsZlHqZgHu26iXrc/Bf9CtQyOWSCzqJiH9LZe1XZTUvnTwJnqc2lnk4EoQwP1YDLDRAzeriSKLhHMqcqnGyBTVFqRJ8ubW3qHZXaefugykdGW8Ghc3kqJ2dITypb8s3djajUwuKGGTwRld43pSBMhIDe0v6x+hCBsQQCNc7616+znvRWmnlfQyWYyUD4L8uV+n5ckBIVGVb8mjsIRev+WjzOh/W+f1gdbuRWSF7BfBzGl2E86NI+EoB5PyE4kZn6WvRHqlQxR8Fnwz5MaSfRggeyP+2RWSYvStx9ZGNloTejzglJWzRH0Fq+Jru1sGHkcP2wz/pwQo5+Rr+jilftL4lju3VnIx5FRmHHmxHxXqsTrHqYDC5vndeiq4YGbUHvzeNfgLv5RUVvadn8oGKsS+leONZPhJe3iVS4CQjMfZ54Tx2queXePBirJ58OarT2MHgovu3QtPe3JS464qMtJwPl14izMI6OEmGJwoc+AD+pww1AWV8FQJHjY6Jb9nYuftRox23YVx4L213hyTfSUIQSVPrQKqm4vR9yWXnQGQHaTThk5sg19gwhNvFDhGYahibvSzrYaVMec9oyLICCqMyzKfnKehiRvru2Mcm2yWkjxtzOJomqwBE+abReMQnrHLWe5KV5k4Sc9iPlOi/zECbZ0vroqUuFUFiWSipOt5tYn+BtTGW0NiRpJ4p2opUdbYwVpVDuKhvEGCiX9JepfGpuXu2HGofGSIjLt92D5g25JX3jTPH27onFTUFULzGj4Q1CmH7ZKhCtfH2YjPEJS6d3oXZE0OHUGlKgusRlKDUqrdhzXQ7K4XWtDmS7ptfne3MLNKKOjqAAvQa5hizqq3p1Bo0SUm8k6xV+BspFKFG2cZhp1PrcAW9Bl/xqfS+55L/VD1WdLdwjhafF8LKhnybDaSlo9rOlMa94qyAej5dePsvVqjFE/mxtRiYXQTQ147JJhW87fl5AePfxJRRh80O5elyFRuXaHz/w+ZqUZ0n3qtBQldyXvQUpU5O6rSqOfJ+V20+FpvBHbQ9Cs7Qhzmnm4KJCsU04y4hM3ZLPTBNbi+R8cL7xh36WtoloAI34t/d6b5YQ5yyqFVSGI0D4CSW+l+qF8HsN3l52Xy+wiw7vQogDSv7nuHTEHrdvF6h0WLC1r5QHfHMC5ddqhV6a+Bjc9pnkhnNqSvFn28vMcRrhmVi/1feTwPezmuQ3Xz/SoE+lkRNNVS3rXgWKExAgnIH2xHddFMVNySnalfLGDFw6tBW7zCTexDWOOZrm9pg8gAK47ZeG9g37GbjLmwxzZLkkK7F3Ye2v8Jsm38d7r8XzWseroNzXdz5h9Tb5smvSA97qEYf7eDcZ+AVsdgW6nwY3yI70ZThzuARZ4B4x7+bqL17qfybJICiavEgftKwGRdgDQZ0C21rnGGO2APli8NJQxIqc0AqpdXmZ82rXEGIZJOU5t9VCpFgqATa0zueLvpTHcyXjNPhY+cq9Al6I3lKl33/xF"};
 async function unlock(pw){
   const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
