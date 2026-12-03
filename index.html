@@ -1170,7 +1170,7 @@ function startApp(DEF){
     const doyNow = year === thisYear ? kd(Date.now()).doy : 999;
     const pCred = P && P.items ? byProg(P.items).filter(v => v.editors.length && kd(v.t).doy < doyNow) : [];
     const pNew = pCred.filter(v => !v.re).length;
-    const cmp = (a, b) => b ? `${a >= b ? '+' : ''}${Math.round((a - b) / b * 100)}%` : '';
+    const cmp = (a, b) => { if (!b) return ''; const p = Math.round((a - b) / b * 100); return p === 0 ? '비슷해요' : `${Math.abs(p)}% ${p > 0 ? '늘었어요' : '줄었어요'}`; };
     const curNewYTD = cred.filter(v => !v.re && kd(v.t).doy < doyNow).length;
 
     // 월별
@@ -1272,7 +1272,7 @@ function startApp(DEF){
         <p>영상편집팀이 편집한 리포트예요. 신규 <b>${nNew.toLocaleString()}</b>건, 재편집 <b>${nRe.toLocaleString()}</b>건(${Math.round(nRe / cred.length * 100)}%).
         하루 평균 ${(cred.length / spanDays).toFixed(1)}건, 가장 바빴던 달은 ${busiest[1] + 1}월(${busiest[0].toLocaleString()}건)이에요.</p>
         ${pNew ? `<p>신규 건수는 ${ytdLabel}(${pNew.toLocaleString()}건)보다 <b>${cmp(curNewYTD, pNew)}</b>.</p>` : ''}
-        ${perDay !== null ? `<p>편집 근무 1일에 1인이 맡은 신규는 평균 <b>${perDay.toFixed(2)}건</b>${perDayPrev ? `, ${ytdLabel} ${perDayPrev.toFixed(2)}건보다 <b>${cmp(perDay, perDayPrev)}</b>` : ''}이에요. (근무표 ${W.monthsRead.length}개월 기준, 팀장·데스크·인제스트 제외)</p>` : schedLoading ? '<p>근무표 12개월을 읽는 중이에요. 근무일 기준 숫자가 곧 채워져요.</p>' : ''}
+        ${perDay !== null ? `<p>편집 근무 1일에 1인이 맡은 신규는 평균 <b>${perDay.toFixed(2)}건</b>이에요.${perDayPrev ? ` ${ytdLabel}(${perDayPrev.toFixed(2)}건)보다 <b>${cmp(perDay, perDayPrev)}</b>.` : ''} (근무표 ${W.monthsRead.length}개월 기준, 팀장·데스크·인제스트 제외)</p>` : schedLoading ? '<p>근무표 12개월을 읽는 중이에요. 근무일 기준 숫자가 곧 채워져요.</p>' : ''}
       </div>
       <div class="card ysec">
         <h2>월별 편집 건수</h2>
