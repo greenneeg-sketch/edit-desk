@@ -189,6 +189,21 @@
   .lockbox h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0 0 6px}
   .lockbox .lane{height:22px;margin:0 0 22px}
 </style>
+<script>
+/* 화면 크기: 자동이면 PC(마우스·넓은 화면)에서 크게 */
+(function(){
+  function z(){
+    var v='auto';try{v=localStorage.getItem('es_zoom')||'auto'}catch(e){}
+    var f=1;
+    if(v==='auto'){
+      var pc=!matchMedia('(pointer:coarse)').matches&&innerWidth>=1024;
+      f=pc?(innerWidth>=1700?1.35:1.2):1;
+    }else f=parseFloat(v)||1;
+    document.documentElement.style.zoom=f===1?'':String(f);
+  }
+  window.applyZoom=z;z();addEventListener('resize',z);
+})();
+</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none">
@@ -327,6 +342,16 @@
 
   <!-- 설정 -->
   <section id="tab-set">
+    <label for="zoomSel">화면 크기</label>
+    <select id="zoomSel">
+      <option value="auto">자동 (PC에서 크게)</option>
+      <option value="1">100%</option>
+      <option value="1.15">115%</option>
+      <option value="1.3">130%</option>
+      <option value="1.5">150%</option>
+    </select>
+    <div class="hint">바꾸면 바로 적용되고 이 기기에 저장돼요.</div>
+
     <label for="sheetUrl">근무표 (구글 시트 주소)</label>
     <input id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/...">
     <div class="hint" id="sheetInfo">오늘 근무자·휴무·데스크를 여기서 읽어요. 시트는 "링크가 있는 사용자 보기"로 공유돼 있어야 합니다.</div>
@@ -1373,6 +1398,12 @@ if (typeof document !== 'undefined') (async function(){
   lock.style.display = 'flex'; setTimeout(() => inp.focus(), 50);
   document.getElementById('pwBtn').onclick = () => open(inp.value);
   inp.onkeydown = e => { if (e.key === 'Enter') open(inp.value); };
+})();
+</script>
+<script>
+(function(){var el=document.getElementById('zoomSel');if(!el)return;
+  try{el.value=localStorage.getItem('es_zoom')||'auto'}catch(e){}
+  el.addEventListener('change',function(){try{localStorage.setItem('es_zoom',el.value)}catch(e){}window.applyZoom()});
 })();
 </script>
 </body>
