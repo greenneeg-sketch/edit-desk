@@ -342,6 +342,17 @@
     <div id="scBody"><div class="empty">아직 넣은 배정 엑셀이 없어요.</div></div>
     <details class="card" style="padding:12px 14px" id="scRuleBox">
       <summary style="font-weight:800;cursor:pointer;min-height:32px">점수 규칙 고치기</summary>
+      <div style="margin-top:10px;padding:10px 12px;background:var(--panel-2);border-radius:var(--r-m)">
+        <b style="font-size:14px">재송 (시제만 고쳐 다시 낸 것)</b>
+        <div class="hint" style="margin:4px 0 8px">아래 말머리의 리포트가 같은 날이나 전날 다른 리포트(8리·나리·12리 등)와 제목이 비슷하면 재송으로 보고 따로 점수를 줘요. 처음 만든 아리는 리포트 점수 그대로예요.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="scResTags" style="width:140px" aria-label="재송으로 볼 말머리 (쉼표로 구분)">
+          <select id="scResThr" style="width:auto" aria-label="제목이 얼마나 비슷하면 같은 기사로 볼지">
+            <option value="0.4">제목 40% 이상 같으면</option><option value="0.5">제목 50% 이상 같으면</option><option value="0.6">제목 60% 이상 같으면</option><option value="0.8">제목 80% 이상 같으면</option>
+          </select>
+          <select id="scResPts" style="width:auto" aria-label="재송 점수"><option value="0.1">0.1점</option><option value="0.5">0.5점</option><option value="0">0점</option></select>
+        </div>
+      </div>
       <textarea id="scRules" style="min-height:300px;margin-top:10px;font-size:14px"></textarea>
       <div class="hint">한 줄에 <b>점수 | 종류 | 찾을 말</b>. 위 줄부터 차례로 보고 처음 맞는 줄로 정해요. <b>[*리]</b>는 제목 앞 말머리가 "…리"로 끝나는 것(8리·아리·12리)이에요. 규칙에 안 걸린 제목은 "미분류"로 모아 보여 줘요.</div>
       <div style="display:flex;gap:8px;margin-top:10px">
@@ -1476,11 +1487,11 @@ function startApp(DEF){
       } else sheets.push([f.name, await f.arrayBuffer()]);
     }
     const rows = []; let bad = 0;
-    for (const [, buf] of sheets){
+    for (const [fname, buf] of sheets){
       const wb = XLSX.read(buf, { type: 'array' });
       const ws = wb.Sheets[wb.SheetNames[0]];
       const got = parseAssignRows(XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }));
-      if (got) rows.push(...got); else bad++;
+      if (got) rows.push(...got.map(r => ({ ...r, f: fname }))); else bad++;
     }
     return { rows, files: sheets.length, bad };
   }
@@ -1500,6 +1511,7 @@ function startApp(DEF){
       for (const r of rows){ const k = [r.ed, r.title, r.prog, r.req, r.start].join('|'); if (!seen.has(k)){ seen.add(k); uniq.push(r); } }
       const prev = await IDB.get(month);
       if (prev && !confirm(`${month.replace('-', '년 ')}월 자료가 이미 있어요. 새 파일로 바꿀까요?`)){ $('#scMsg').textContent = '그대로 뒀어요.'; return; }
+      const fd = guessFileDays(uniq, month); uniq.forEach(r => { if (fd[r.f] !== undefined) r.d = fd[r.f]; });
       await IDB.put(month, { month, rows: uniq, files: n, saved: Date.now() });
       scData[month] = { month, rows: uniq, files: n };
       $('#scMsg').textContent = `${month.replace('-', '년 ')}월: 파일 ${n}개, ${uniq.length.toLocaleString()}줄 저장했어요.` + (rows.length - uniq.length ? ` 겹친 ${rows.length - uniq.length}줄은 하나로 셌어요.` : '') + (bad ? ` 배정표가 아닌 파일 ${bad}개는 건너뛰었어요.` : '');
@@ -1507,6 +1519,10 @@ function startApp(DEF){
       await renderScore(true);
     } catch (err){ $('#scMsg').textContent = '읽지 못했어요: ' + err.message; }
   };
+  $('#scResTags').value = LS.get('score_resend', '') || '아리';
+  $('#scResThr').value = String(resendThr()); $('#scResPts').value = String(resendPts());
+  const resSave = () => { LS.set('score_resend', $('#scResTags').value.trim() || '아리'); LS.set('score_thr', $('#scResThr').value); LS.set('score_resend_pts', $('#scResPts').value); renderScoreBody(); };
+  $('#scResTags').onchange = resSave; $('#scResThr').onchange = resSave; $('#scResPts').onchange = resSave;
   $('#scRuleSave').onclick = () => { LS.set('score_rules', $('#scRules').value); scRules = parseScoreRules($('#scRules').value); renderScoreBody(); $('#scMsg').textContent = '규칙을 저장하고 다시 계산했어요.'; };
   $('#scRuleReset').onclick = () => { if (!confirm('처음 규칙으로 되돌릴까요?')) return; LS.set('score_rules', ''); $('#scRules').value = SCORE_RULES_DEFAULT; scRules = parseScoreRules(SCORE_RULES_DEFAULT); renderScoreBody(); };
 
@@ -1540,15 +1556,46 @@ function startApp(DEF){
     }
   }
 
+  // 재송: 말머리가 [아리]처럼 정해 둔 것이면서, 같은 날·전날에 제목이 비슷한 다른 리포트(8리·나리 등)가 있으면 0.1점
+  function resendTags(){ return (LS.get('score_resend', '') || '아리').split(',').map(x => nzT(x)).filter(Boolean); }
+  function resendThr(){ return +(LS.get('score_thr', '') || 0.5); }
+  function resendPts(){ return +(LS.get('score_resend_pts', '') || 0.1); }
+  var resendCache = new Map();
+  function resendMap(m){
+    const d = scData[m]; if (!d) return new Map();
+    const tagsR = resendTags(), thr = resendThr(), key = m + '|' + tagsR.join(',') + '|' + thr + '|' + d.rows.length;
+    if (resendCache.has(key)) return resendCache.get(key);
+    const isRes = r => headTags(r.title).some(t => tagsR.some(x => t.endsWith(x)));
+    const isRep = r => headTags(r.title).some(t => /리$/.test(t) && !tagsR.some(x => t.endsWith(x)));
+    const reps = d.rows.filter(r => r.ed && !r.cancel && isRep(r)).map(r => ({ r, d: r.d, f: r.f, bg: bigrams(titleCore(r.title)) }));
+    const out = new Map();
+    for (const r of d.rows){
+      if (!r.ed || r.cancel || !isRes(r)) continue;
+      const bg = bigrams(titleCore(r.title)); let best = 0, src = null;
+      for (const c of reps){
+        if (c.r === r) continue;
+        const near = (r.d !== undefined && c.d !== undefined) ? (c.d === r.d || c.d === r.d - 1) : (r.f && c.f ? r.f === c.f : true);
+        if (!near) continue;
+        const v = diceSim(bg, c.bg); if (v > best){ best = v; src = c.r; }
+      }
+      if (best >= thr) out.set(r, { sim: best, src });
+    }
+    resendCache.set(key, out);
+    return out;
+  }
+
   function scoreRows(){
     const ov = scOv(), recs = [];
     for (const m of [...scSel].sort()){
       const d = scData[m]; if (!d) continue;
+      const rs = resendMap(m);
       for (const r of d.rows){
         if (!r.ed || r.cancel || /^(의뢰|배정)$/.test(r.st)) continue;   // 배정 안 됐거나 취소·시작 전은 빼요
         const o = ov[nzT(r.title)];
-        const c = o !== undefined ? { pts: o, name: '직접 지정', hit: '' } : classifyItem(r.title, scRules);
-        recs.push({ ...r, month: m, pts: c ? c.pts : null, kind: c ? c.name : '미분류' });
+        const rv = rs.get(r);
+        const c = o !== undefined ? { pts: o, name: '직접 지정', hit: '' }
+          : rv ? { pts: resendPts(), name: '재송(앞서 편집한 리포트와 같은 기사)', hit: '' } : classifyItem(r.title, scRules);
+        recs.push({ ...r, month: m, pts: c ? c.pts : null, kind: c ? c.name : '미분류', src: rv ? rv.src.title + ' · ' + (canon(rv.src.ed, roster) || rv.src.ed) : '' });
       }
     }
     return recs;
@@ -1603,7 +1650,7 @@ function startApp(DEF){
       const g = {}; p.list.forEach(r => { const key = r.kind + (r.pts === null ? '' : ` ${r.pts}점`); (g[key] = g[key] || []).push(r); });
       return Object.entries(g).sort((a, b) => b[1].length - a[1].length).map(([key, list]) => `<div class="group-title">${esc(key)} · ${list.length}건</div>` +
         list.slice(0, 200).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
-          <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(r.prog)} · ${+r.month.slice(5)}월</span></span>${sel(r.title, r.pts)}</div>`).join('')).join('');
+          <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(r.prog)} · ${+r.month.slice(5)}월${r.d ? ' ' + r.d + '일' : ''}${r.src ? ` · 원래 리포트: ${esc(r.src)}` : ''}</span></span>${sel(r.title, r.pts)}</div>`).join('')).join('');
     };
     box.innerHTML = `
       <div class="card hero">
@@ -1695,6 +1742,33 @@ function classifyItem(title, rules){
     if (m.tag ? tags.some(x => m.re.test(x)) : t.includes(m.s)) return { pts: r.pts, name: r.name, hit: m.src };
   }
   return null;
+}
+// 제목 핵심(말머리·ok 표시·기호 빼기)과 글자쌍 비슷함(0~1)
+function titleCore(t){ return String(t || '').replace(/【/g, '[').replace(/\[[^\]]*\]?/g, ' ').replace(/\((?:ok|OK|Ok|oK)[^)]*\)|\bok\d*\b/gi, ' ').replace(/[^가-힣A-Za-z0-9]/g, ''); }
+function bigrams(s){ const m = new Map(); for (let i = 0; i < s.length - 1; i++){ const k = s.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; }
+function diceSim(A, B){ let x = 0, n = 0; for (const [k, v] of A){ x += Math.min(v, B.get(k) || 0); n += v; } for (const v of B.values()) n += v; return n ? 2 * x / n : 0; }
+// 파일마다 며칠 자료인지: 제목 속 날짜(11/27, 1126 기자오디오, 11월 27일)로 투표, 없으면 "data (N)" 번호 순서로 채움
+function guessFileDays(rows, month){
+  const mm = +month.slice(5), vote = {};
+  const add = (f, mo, d) => { if (+mo !== mm || d < 1 || d > 31) return; const v = vote[f] = vote[f] || {}; v[d] = (v[d] || 0) + 1; };
+  for (const r of rows){
+    const t = r.title; let m;
+    if ((m = t.match(/(?:20\d\d)?(\d{2})(\d{2})\s*기자\s*오디오/))) add(r.f, m[1], +m[2]);
+    else if ((m = t.match(/(?:^|[^\d])(\d{1,2})\/(\d{1,2})\s*[\(（]/)) || (m = t.match(/[\(（](\d{1,2})\/(\d{1,2})[\)）]/)) || (m = t.match(/(\d{1,2})월\s?(\d{1,2})일/))) add(r.f, m[1], +m[2]);
+  }
+  const day = {};
+  for (const [f, v] of Object.entries(vote)){ const best = Object.entries(v).sort((a, b) => b[1] - a[1])[0]; if (best) day[f] = +best[0]; }
+  const num = f => { const m = String(f).match(/\((\d+)\)\.\w+$/); return m ? +m[1] : null; };
+  const pairs = Object.entries(day).map(([f, d]) => [num(f), d]).filter(x => x[0] !== null);
+  if (pairs.length >= 3){
+    const sign = pairs.filter(([n, d]) => pairs.some(([n2, d2]) => n2 !== n && Math.sign(d2 - d) === Math.sign(n2 - n))).length >= pairs.length / 2 ? 1 : -1;
+    const offs = {}; pairs.forEach(([n, d]) => { const o = d - sign * n; offs[o] = (offs[o] || 0) + 1; });
+    const off = +Object.entries(offs).sort((a, b) => b[1] - a[1])[0][0];
+    for (const r of rows){ if (day[r.f] === undefined && num(r.f) !== null){ const d = off + sign * num(r.f); if (d >= 1 && d <= 31) day[r.f] = d; } }
+    // 투표가 번호 순서와 어긋나면 번호 쪽을 믿음 (한두 건 섞인 날짜)
+    for (const f of Object.keys(day)) if (num(f) !== null){ const d = off + sign * num(f); if (d >= 1 && d <= 31) day[f] = d; }
+  }
+  return day;
 }
 // 배정 엑셀 한 장(행 배열) → 기록. 머리줄에서 열 위치를 찾음
 function parseAssignRows(rows){
