@@ -177,6 +177,13 @@
   .hbars .hb .t i:last-child{border-radius:0 4px 4px 0}
   .hbars .hb .n{text-align:right;font-size:13px;font-weight:700}
   .ytable{width:100%;border-collapse:collapse;font-size:14px}
+  .dgrid-wrap{overflow-x:auto;margin:8px 0 10px;-webkit-overflow-scrolling:touch}
+  .dgrid{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+  .dgrid th,.dgrid td{border:1px solid var(--line-2);padding:4px 3px;min-width:30px;text-align:center;white-space:nowrap}
+  .dgrid th{color:var(--sub);font-weight:700;background:var(--panel-2)}
+  .dgrid td:first-child,.dgrid th:first-child{position:sticky;left:0;background:var(--panel);text-align:left;padding:4px 8px;font-weight:700;font-size:13px;min-width:56px;z-index:1}
+  .dgrid td:last-child,.dgrid th:last-child{min-width:44px}
+  .dgrid tr.sum td{background:var(--panel-2);font-weight:700}
   .ytable th{position:sticky;top:0;background:var(--panel);text-align:right;font-size:12px;color:var(--sub);font-weight:700;padding:8px 6px;border-bottom:1px solid var(--line-2);cursor:pointer;white-space:nowrap}
   .ytable th:first-child,.ytable td:first-child{text-align:left}
   .ytable td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -1654,6 +1661,29 @@ function startApp(DEF){
         list.slice(0, 200).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
           <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(r.prog)} · ${+r.month.slice(5)}월${r.d ? ' ' + r.d + '일' : ''}${r.src ? ` · 원래 리포트: ${esc(r.src)}` : ''}${r.pts !== r.base ? ' · 직접 바꿈' : ''}</span></span>${sel(r)}</div>`).join('')).join('');
     };
+    // 일별 표: 사람 × 날짜, 칸은 그날 점수 합
+    const dayGrid = m => {
+      const y = +m.slice(0, 4), mo = +m.slice(5), nd = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      let noDay = 0;
+      const rowsG = shown.map(r => { const cells = Array(nd).fill(0), has = Array(nd).fill(false);
+        r.list.forEach(x => { if (x.month !== m) return; if (!x.d){ noDay++; return; } if (x.pts !== null){ cells[x.d - 1] += x.pts; has[x.d - 1] = true; } });
+        return { name: r.name, cells: cells.map((v, i) => has[i] ? Math.round(v * 10) / 10 : null), tot: Math.round(cells.reduce((a, b) => a + b, 0) * 10) / 10 }; });
+      const dow = i => new Date(Date.UTC(y, mo - 1, i + 1)).getUTCDay();
+      return { y, mo, nd, rowsG, noDay, dow };
+    };
+    const selM = [...scSel].sort();
+    let gridHTML = '';
+    if (selM.length === 1){
+      const G = dayGrid(selM[0]);
+      const dayTot = Array.from({ length: G.nd }, (_, i) => Math.round(G.rowsG.reduce((a, r) => a + (r.cells[i] || 0), 0) * 10) / 10);
+      const wk = i => G.dow(i) === 0 ? 'color:#FF8A80' : G.dow(i) === 6 ? 'color:#7FB2FF' : '';
+      gridHTML = `<div class="card ysec"><h2>${G.mo}월 일별 점수</h2>
+        <div class="hint">칸은 그날 맡은 배정의 점수 합이에요. 빈칸은 그날 배정이 없는 날이에요.${G.noDay ? ` 날짜를 알 수 없는 ${G.noDay}건은 총계에만 들어가요(엑셀을 다시 넣으면 날짜가 잡혀요).` : ''}</div>
+        <div class="dgrid-wrap"><table class="dgrid"><thead><tr><th>이름</th>${Array.from({ length: G.nd }, (_, i) => `<th style="${wk(i)}">${i + 1}</th>`).join('')}<th>총계</th></tr></thead>
+        <tbody>${G.rowsG.map(r => `<tr><td>${esc(r.name)}</td>${r.cells.map(v => `<td>${v === null ? '' : fmtP(v)}</td>`).join('')}<td><b>${fmtP(r.tot)}</b></td></tr>`).join('')}
+        <tr class="sum"><td>합계</td>${dayTot.map(v => `<td>${v ? fmtP(v) : ''}</td>`).join('')}<td><b>${fmtP(dayTot.reduce((a, b) => a + b, 0))}</b></td></tr></tbody></table></div></div>`;
+    } else if (selM.length > 1) gridHTML = `<div class="card ysec"><h2>일별 점수</h2><div class="hint">위에서 달 하나를 고르면 날짜별 표가 나와요. 엑셀 파일에는 고른 달마다 일별 표가 한 장씩 들어가요.</div></div>`;
+
     box.innerHTML = `
       <div class="card hero">
         <div class="hint" style="margin:0 0 6px">${esc(monthsTxt)} 배정 기준 · 1인 평균 ${fmtP(avg)}점</div>
@@ -1675,6 +1705,7 @@ function startApp(DEF){
           ${anyWS ? `<td>${r.w >= 0 ? r.w : '<span class="note">근무표에 없음</span>'}</td><td>${r.pd >= 0 ? r.pd.toFixed(2) : '-'}</td>` : ''}</tr>
           ${scOpen.has(r.name) ? `<tr><td colspan="${4 + levels.length + (anyWS ? 2 : 0)}" style="text-align:left;white-space:normal">${detail(r)}</td></tr>` : ''}`).join('')}</tbody></table>
       </div>
+      ${gridHTML}
       ${unAll.length ? `<div class="card ysec"><h2>미분류 ${unAll.length}건</h2><div class="hint">규칙에 안 걸린 제목이에요. 점수를 고르면 같은 제목은 모두 그 점수가 돼요. 자주 나오는 말이면 아래 "점수 규칙 고치기"에 넣는 게 편해요.</div>
         ${[...new Map(unAll.map(r => [nzT(r.title), r])).values()].slice(0, 300).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
           <span style="flex:1;min-width:0;font-size:14px">${esc(r.title)}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(canon(r.ed, roster) || r.ed)} · ${esc(r.prog)}</span></span>${sel(r)}</div>`).join('')}</div>` : ''}`;
@@ -1682,12 +1713,35 @@ function startApp(DEF){
     box.querySelectorAll('tr[data-p]').forEach(t => t.onclick = () => { const n = t.dataset.p; scOpen.has(n) ? scOpen.delete(n) : scOpen.add(n); renderScoreBody(); });
     box.querySelectorAll('select[data-ov]').forEach(s2 => { s2.onclick = e => e.stopPropagation(); s2.onchange = () => { setOv(s2.dataset.ov, s2.value !== '' && s2.value === s2.dataset.base ? '' : s2.value); renderScoreBody(); }; });
     $('#scRoles').onchange = e => { scRoles = e.target.checked; renderScoreBody(); };
-    $('#scCsv').onclick = () => {
-      const head = ['이름', '역할', '점수', ...levels.map(v => v + '점 건수'), '미분류', '배정 건수', '근무일', '근무일당 점수'];
-      const lines = [head, ...shown.map(r => [r.name, r.role, fmtP(r.pts), ...levels.map(v => r.by[v] || 0), r.un, r.n, r.w >= 0 ? r.w : '', r.pd >= 0 ? r.pd.toFixed(2) : ''])];
-      const csv = '﻿' + lines.map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a.download = `편집 점수표 ${[...scSel].sort().join('_')}.csv`; a.click();
+    $('#scCsv').onclick = async () => {
+      const btn = $('#scCsv'); btn.disabled = true; btn.textContent = '만드는 중…';
+      try {
+        const XLSX = await loadLib('XLSX', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+        const wb = XLSX.utils.book_new();
+        const r1 = v => Math.round(v * 10) / 10;
+        for (const m of selM){
+          const G = dayGrid(m);
+          const aoa = [[`${G.y}년 ${G.mo}월 편집 점수 (일별)`], ['이름', ...Array.from({ length: G.nd }, (_, i) => i + 1), '총계'],
+            ...G.rowsG.map(r => [r.name, ...r.cells.map(v => v === null ? '' : v), r.tot]),
+            ['합계', ...Array.from({ length: G.nd }, (_, i) => r1(G.rowsG.reduce((a, r) => a + (r.cells[i] || 0), 0)) || ''), r1(G.rowsG.reduce((a, r) => a + r.tot, 0))]];
+          const ws = XLSX.utils.aoa_to_sheet(aoa);
+          ws['!cols'] = [{ wch: 9 }, ...Array.from({ length: G.nd }, () => ({ wch: 4.5 })), { wch: 7 }];
+          ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: G.nd + 1 } }];
+          XLSX.utils.book_append_sheet(wb, ws, `${G.mo}월 일별`);
+        }
+        const head = ['이름', '역할', '점수', ...levels.map(v => v + '점 건수'), '미분류', '배정 건수', '근무일', '근무일당 점수'];
+        const sum = XLSX.utils.aoa_to_sheet([head, ...shown.map(r => [r.name, r.role, r1(r.pts), ...levels.map(v => r.by[v] || 0), r.un, r.n, r.w >= 0 ? r.w : '', r.pd >= 0 ? +r.pd.toFixed(2) : ''])]);
+        sum['!cols'] = head.map((_, i) => ({ wch: i === 1 ? 14 : 9 }));
+        XLSX.utils.book_append_sheet(wb, sum, '개인별 합계');
+        const names = new Set(shown.map(r => r.name));
+        const list = recs.filter(r => names.has(canon(r.ed, roster) || r.ed)).sort((a, b) => (a.month + String(a.d || 0).padStart(2, '0')).localeCompare(b.month + String(b.d || 0).padStart(2, '0')));
+        const det = XLSX.utils.aoa_to_sheet([['월', '일', '편집기자', '제목', '프로그램', '종류', '점수', '원래 리포트'],
+          ...list.map(r => [+r.month.slice(5), r.d || '', canon(r.ed, roster) || r.ed, r.title, r.prog, r.kind, r.pts === null ? '' : r.pts, r.src || ''])]);
+        det['!cols'] = [{ wch: 4 }, { wch: 4 }, { wch: 9 }, { wch: 60 }, { wch: 14 }, { wch: 16 }, { wch: 6 }, { wch: 50 }];
+        XLSX.utils.book_append_sheet(wb, det, '배정 목록');
+        XLSX.writeFile(wb, `편집 점수표 ${selM.join('_')}.xlsx`);
+      } catch (err){ alert('엑셀을 만들지 못했어요: ' + err.message); }
+      btn.disabled = false; btn.textContent = '엑셀 파일로 받기';
     };
   }
 
