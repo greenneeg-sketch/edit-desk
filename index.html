@@ -671,6 +671,31 @@ function splitNames(s){
   }
   return out;
 }
+// 스포츠 근무표 탭(날짜 | 일근 | 석근 | 주말 오출 | 야근 | 야퇴 | 휴가 | 비고) → { days: {날짜: {이름: 근무}} }
+function parseSportsSchedule(rows, year, month){
+  const hi = rows.findIndex(r => r.some(c => String(c).trim() === '날짜'));
+  if (hi < 0) return null;
+  const lab = []; let prev = '';
+  rows[hi].forEach((c, i) => { const t = String(c || '').replace(/\s/g, ''); prev = t || prev; lab[i] = prev; });
+  const shiftOf = l => /^일근B/.test(l) ? '일근11' : /^일근/.test(l) ? '일근' : /석근|오출/.test(l) ? '오출' : /^야근/.test(l) ? '야근' : /야퇴/.test(l) ? '야퇴' : /휴가|휴무/.test(l) ? '휴무' : null;
+  const dateCol = lab.indexOf('날짜');
+  const days = {}; let mo = null, yr, lastD = 0;
+  for (const r of rows.slice(hi + 1)){
+    const c0 = String(r[dateCol] || '').replace(/\s/g, '');
+    const m = c0.match(/^(?:(\d{1,2})월)?(\d{1,2})일/); if (!m) continue;
+    const d = +m[2];
+    if (m[1]) mo = +m[1];
+    else if (mo === null) mo = month;
+    else if (d < lastD) mo = mo % 12 + 1;
+    lastD = d;
+    yr = (month === 1 && mo === 12) ? year - 1 : (month === 12 && mo === 1) ? year + 1 : year;
+    const key = `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const map = days[key] = days[key] || {};
+    r.forEach((cell, i) => { if (i === dateCol) return; const sh = shiftOf(lab[i] || ''); if (!sh) return;
+      splitNames(cell).forEach(n => { if (!map[n] || map[n] === '휴무') map[n] = sh; }); });
+  }
+  return { days };
+}
 // 시트 한 달 치 → { days: {일: {name: shift}}, groups: {name: '1조'}, roles: {name: '데스크'|'인제스트'|'팀장'} }
 function parseSchedule(rows, year, month){
   let hdr = -1;
@@ -938,9 +963,27 @@ function startApp(DEF){
       const r = await fetch(base + encodeURIComponent(n));
       if (!r.ok) continue;
       const rows = parseCSV(await r.text());
-      if (headOk || re.test(rows.slice(0, 8).flat().join(' '))) return parseSchedule(rows, y, m);
+      if (headOk || re.test(rows.slice(0, 8).flat().join(' '))){
+        const main = parseSchedule(rows, y, m);
+        await mergeSports(main, base, y, m).catch(() => {});
+        return main;
+      }
     }
     return null;
+  }
+  // 같은 시트의 "스포츠 26년 11월 근무표" 탭을 읽어 본 근무표에 없는 사람·날만 채움
+  async function mergeSports(main, base, y, m){
+    if (!main) return;
+    const n = `스포츠 ${String(y).slice(2)}년 ${m}월 근무표`;
+    const r = await fetch(base + encodeURIComponent(n)); if (!r.ok) return;
+    const rows = parseCSV(await r.text());
+    if (!new RegExp(`${y}년\\s*${m}월\\s*스포츠`).test(rows.slice(0, 3).flat().join(' '))) return;
+    const sp = parseSportsSchedule(rows, y, m); if (!sp) return;
+    for (const [key, map] of Object.entries(sp.days)){
+      const dst = main.days[key] = main.days[key] || {};
+      for (const [name, sh] of Object.entries(map)) if (!dst[name] || (dst[name] === '휴무' && sh !== '휴무')) dst[name] = sh;
+    }
+    main.sports = true;
   }
   async function loadSchedule(){
     const id = sheetIdFrom(cfg('sheet'));
@@ -1365,7 +1408,7 @@ function startApp(DEF){
       </div>
       <div class="card ysec">
         <h2>개인별</h2>
-        <div class="hint">제목을 누르면 정렬돼요.${W ? ' 편집 근무일은 근무표에서 일근·오출·야근·이슈편집으로 일한 날이에요(그달 팀장·데스크·인제스트였던 날, 그날 데스크를 본 날은 빼요). 근무일당 신규는 근무표에 나온 달의 신규만 나누고, 근무일이 20일 미만이면 계산하지 않아요. 스포츠처럼 다른 근무표를 쓰는 사람은 "근무표에 없음"으로 표시돼요.' : schedLoading ? ' 근무일 기준 숫자는 근무표를 읽는 대로 채워져요.' : ''}</div>
+        <div class="hint">제목을 누르면 정렬돼요.${W ? ' 편집 근무일은 근무표에서 일근·오출·야근·이슈편집으로 일한 날이에요(그달 팀장·데스크·인제스트였던 날, 그날 데스크를 본 날은 빼요). 근무일당 신규는 근무표에 나온 달의 신규만 나누고, 근무일이 20일 미만이면 계산하지 않아요. 스포츠팀은 시트의 스포츠 근무표 탭에서 읽어요(석근·주말 오출은 오출로 셈).' : schedLoading ? ' 근무일 기준 숫자는 근무표를 읽는 대로 채워져요.' : ''}</div>
         <div class="twrap"><table class="ytable"><thead><tr>${th}</tr></thead><tbody>${rowsHTML}</tbody></table></div>
         <button class="btn small ghost" id="yearCsv" style="margin-top:12px">이 표를 엑셀 파일로 받기</button>
       </div>
