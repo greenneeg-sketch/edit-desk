@@ -1513,7 +1513,7 @@ function startApp(DEF){
   })();
 
   let scMonths = [], scSel = null, scData = {}, scSort = { k: 'pts', dir: -1 }, scOpen = new Set(), scRoles = false;
-  const scRulesText = () => LS.get('score_rules', '') || SCORE_RULES_DEFAULT;
+  const scRulesText = () => { const v = LS.get('score_rules', ''); return !v || SCORE_RULES_OLD.includes(v) ? SCORE_RULES_DEFAULT : v; };
   let scRules = parseScoreRules(scRulesText());
   const scOv = () => { try { return JSON.parse(LS.get('score_ov', '') || '{}'); } catch (e){ return {}; } };
   const setOv = (title, v) => { const o = scOv(); const k = nzT(title); if (v === '') delete o[k]; else o[k] = +v; LS.set('score_ov', JSON.stringify(o)); };
@@ -1695,7 +1695,7 @@ function startApp(DEF){
     const kindHTML = Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([key, c]) => { const [nm, p] = key.split('|');
       return `<span class="tag" style="margin:3px 4px 3px 0;background:var(--panel-2);color:var(--text)">${esc(nm)}${p !== '' ? ` ${p}점` : ''} · ${c.toLocaleString()}</span>`; }).join('');
     // 지금 점수가 바로 보이게. 규칙 점수로 되돌리면 직접 지정은 지워짐
-    const sel = r => { const vals = [...new Set([1, 0.5, 0.1, 0, ...(r.base !== null ? [r.base] : [])])].sort((a, b) => b - a);
+    const sel = r => { const vals = [...new Set([1, 0.5, 0.2, 0.1, 0, ...(r.base !== null ? [r.base] : [])])].sort((a, b) => b - a);
       return `<select data-ov="${esc(r.title)}" data-base="${r.base === null ? '' : r.base}" aria-label="점수 바꾸기" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px;font-weight:700${r.pts !== r.base ? ';border-color:var(--playhead)' : ''}">
       ${r.pts === null ? '<option value="" selected>미정</option>' : ''}${vals.map(v => `<option value="${v}" ${r.pts === v ? 'selected' : ''}>${v}점${r.pts !== r.base && v === r.base ? ' (규칙)' : ''}</option>`).join('')}</select>`; };
     const detail = p => {
@@ -1797,6 +1797,21 @@ function startApp(DEF){
 const SCORE_RULES_DEFAULT = `# 점수 | 종류 | 제목에서 찾을 말 (쉼표로 구분, 띄어쓰기는 무시)
 # [*리] 처럼 대괄호로 쓰면 제목 앞 말머리에서 찾아요. * 는 아무 글자나.
 # 위에서부터 차례로 보고, 처음 맞는 줄의 점수를 줘요.
+0   | 테스트·우리 팀 아님 | 서버테스트, 서버 테스트, 오디오테스트, 오디오 테스트, 필러, 시사용, 편집의뢰용, 굿모닝연예, 핫토픽
+0.1 | 수정·추가 | 뉴미 수정, 뉴미수정, 뉴미디어 수정, 뉴미디어용 수정, 수퍼 수정, 자막 수정, 오디오 수정, 오디오 추가, 추가 오디오, 새 오디오, 문장 수정, 문장 새로, 리 수정, 싱크, cg 수정, 통보기 수정, 자료화면 교체, [*수정*], (수정)
+0.1 | 주요뉴스·밤사이 | 모닝 주요, 모닝주요, 12시 주요, 12시주요, 주요뉴스, [뉴블주요*], 네트워크 참여, 밤사이
+1   | 인트로 | 인트로
+0.5 | 코너 | 뉴스딱, 생생지구촌, 친절한경제, 파워스포츠, 알찬뉴스, 클로징, 생생주간베스트
+0.5 | 밑그림·반제품 | 밑그림, 반제품, [*앵설], 주식시황, 타이틀
+1   | 중계 | [*중], [*중계], [*mng], [*lte], [*화상], [*전화*], [*연결], 전화연결, 중계
+0.5 | 출연·MC | [*출], [*출연], 출연, [*mc]
+1   | 리포트 | [*단독], [*리], [*리직통], [*리포트], 월드리포트, [*pt], [*시그널], [르포], [한반도포커스], [경제], [*자막뉴스], [*특보*], [영상구성], [*엥맨], [뉴블*]
+0.2 | 8뉴스 날씨 | 날씨-8뉴스, 날씨-8시뉴스, 8뉴스 날씨
+0.1 | 나이트라인 날씨·글로벌 시황·중CM | 날씨-나이트라인, 나이트라인 날씨, 글로벌 시황, 중CM
+0.5 | 단신 | [*단], [*단신]`;
+const SCORE_RULES_OLD = [`# 점수 | 종류 | 제목에서 찾을 말 (쉼표로 구분, 띄어쓰기는 무시)
+# [*리] 처럼 대괄호로 쓰면 제목 앞 말머리에서 찾아요. * 는 아무 글자나.
+# 위에서부터 차례로 보고, 처음 맞는 줄의 점수를 줘요.
 0   | 테스트·우리 팀 아님 | 서버테스트, 서버 테스트, 오디오테스트, 오디오 테스트, 중CM, 필러, 시사용, 편집의뢰용, 굿모닝연예, 핫토픽
 0.1 | 수정·추가 | 뉴미 수정, 뉴미수정, 뉴미디어 수정, 뉴미디어용 수정, 수퍼 수정, 자막 수정, 오디오 수정, 오디오 추가, 추가 오디오, 새 오디오, 문장 수정, 문장 새로, 리 수정, 싱크, cg 수정, 통보기 수정, 자료화면 교체, [*수정*], (수정)
 0.1 | 주요뉴스·밤사이 | 모닝 주요, 모닝주요, 12시 주요, 12시주요, 주요뉴스, [뉴블주요*], 네트워크 참여, 밤사이
@@ -1806,7 +1821,7 @@ const SCORE_RULES_DEFAULT = `# 점수 | 종류 | 제목에서 찾을 말 (쉼표
 1   | 중계 | [*중], [*중계], [*mng], [*lte], [*화상], [*전화*], [*연결], 전화연결, 중계
 0.5 | 출연·MC | [*출], [*출연], 출연, [*mc]
 1   | 리포트 | [*단독], [*리], [*리직통], [*리포트], 월드리포트, [*pt], [*시그널], [르포], [한반도포커스], [경제], [*자막뉴스], [*특보*], [영상구성], [*엥맨], [뉴블*]
-0.5 | 단신 | [*단], [*단신]`;
+0.5 | 단신 | [*단], [*단신]`];
 const nzT = s => String(s || '').replace(/\s+/g, '').toLowerCase();
 function headTags(title){
   let t = String(title || '').trim().replace(/【/g, '[').replace(/^(?:!!.*?!!|★.*?★)\s*/, '').replace(/^[^\[\(가-힣0-9A-Za-z]+/, '');
