@@ -92,6 +92,11 @@
   .bar{height:100%;background:var(--playhead);border-radius:999px}
   .fit{display:flex;align-items:center;gap:10px}
   .fit .pct{width:56px;text-align:right;font-weight:800;font-size:18px}
+  .nbtn{min-height:36px;padding:0 14px;border-radius:var(--r-s);border:1px solid var(--playhead);background:none;color:var(--text);font-weight:700;font-size:14px;cursor:pointer;margin-left:6px}
+  .nbtn:active{background:var(--playhead)}
+  .nlog{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .nlog:last-child{border-bottom:0}
+  .nlog span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub)}
   .meta{font-size:13px;color:var(--sub);margin-top:6px;padding-left:74px;line-height:1.8}
   .meta b{color:var(--text);font-weight:700}
 
@@ -298,6 +303,21 @@
       <button class="btn small ghost" id="clearArticle">지우기</button>
     </div>
     <textarea id="article" placeholder="새 아이템 기사 내용을 붙여넣으세요. 제목만 넣어도 됩니다."></textarea>
+    <label>배정 시간</label>
+    <div class="seg" id="fitModeSeg">
+      <button data-m="day">낮 배정</button>
+      <button data-m="night">야근 배정</button>
+    </div>
+    <div id="nightKindBox" hidden>
+      <label>이번 아이템</label>
+      <div class="seg" id="nightKindSeg">
+        <button data-k="">자동</button>
+        <button data-k="new">새 리포트</button>
+        <button data-k="tense">시제 수정</button>
+        <button data-k="sketch">밑그림</button>
+      </div>
+    </div>
+    <div id="fitProgBox">
     <label>방송 프로그램</label>
     <div class="seg" id="fitProgSeg">
       <button data-g="" class="on">근무자 전체</button>
@@ -306,6 +326,7 @@
       <button data-g="8뉴스">8뉴스</button>
       <button data-g="나이트라인">나이트라인</button>
       <button data-g="D리포트">D리포트</button>
+    </div>
     </div>
     <label>기사 분야</label>
     <div class="seg" id="fitFieldSeg">
@@ -938,6 +959,22 @@ function startApp(DEF){
   document.querySelectorAll('#sortSeg button').forEach(b => b.classList.toggle('on', b.dataset.o === order));
   seg('#fitFieldSeg', 'f', v => { fitField = v; if ($('#article').value.trim()) renderFit(); });
   seg('#fitProgSeg', 'g', v => { fitProg = v; if ($('#article').value.trim()) renderFit(); });
+  // 야근 배정: 모드(null = 시간으로 자동), 이번 아이템 종류('' = 8뉴스 원본 있으면 시제 수정)
+  let fitMode = null, nightKind = '';
+  const isNight = () => fitMode ? fitMode === 'night' : isNightTime(Date.now());
+  const NIGHT_KIND = { new: '새 리포트', tense: '시제 수정', sketch: '밑그림' };
+  const nightLog = () => { try { return JSON.parse(LS.get('night', '') || 'null'); } catch (e){ return null; } };
+  const nightSave = log => LS.set('night', JSON.stringify(log));
+  function syncFitMode(){
+    const n = isNight();
+    document.querySelectorAll('#fitModeSeg button').forEach(b => b.classList.toggle('on', (b.dataset.m === 'night') === n));
+    $('#fitProgBox').hidden = n; $('#nightKindBox').hidden = !n;
+    document.querySelectorAll('#nightKindSeg button').forEach(b => b.classList.toggle('on', b.dataset.k === nightKind));
+  }
+  seg('#fitModeSeg', 'm', v => { fitMode = v; syncFitMode(); if ($('#article').value.trim()) renderFit(); });
+  seg('#nightKindSeg', 'k', v => { nightKind = v; if ($('#article').value.trim()) renderFit(); });
+  syncFitMode();
+  $('#article').addEventListener('input', () => { if (nightKind){ nightKind = ''; syncFitMode(); } });
 
   $('#roster').value = cfg('roster');
   $('#sheetUrl').value = cfg('sheet');
@@ -1071,14 +1108,14 @@ function startApp(DEF){
       <span class="when">${fmtDate(v.t)}</span>
       <span class="t">${v.re ? '<span class="tag r">재편집</span>' : ''}${pg}${esc(v.title)}</span></a>`;
   }
-  function tags(name){
+  function tags(name, shiftOverride){
     let h = '';
     const fi = fieldInfo(name);
     if (fi) h += `<span class="tag f${fi.guess ? ' guess' : ''}" style="--fc:${FIELDS[fi.field].color}" title="${fi.guess ? '최근 크레딧으로 추정한 분야' : '담당 분야'}">${FIELDS[fi.field].label}</span>`;
     if (!sched && roleOf(name)) h += `<span class="tag g">${esc(roleOf(name))}</span>`;
     if (sched){
       if (sched.groups[name]) h += `<span class="tag g">${esc(sched.groups[name])}</span>`;
-      const role = roleOf(name), sh = shiftOf(name);
+      const role = roleOf(name), sh = shiftOverride || shiftOf(name);
       if (role) h += `<span class="tag g">${esc(role)}</span>`;
       else if (sh && WORKING.includes(sh)) h += `<span class="tag s">${SHIFT_LABEL[sh]}</span>`;
       else if (sh) h += `<span class="tag off">${SHIFT_LABEL[sh]}</span>`;
@@ -1178,10 +1215,76 @@ function startApp(DEF){
 
   }
 
+  // 야근 모드 결과 HTML. 근무표에 오늘 야근자가 없으면 null(낮 목록으로)
+  let nightCtx = null;
+  function renderNight(R, text, now){
+    const workday = nightWorkday(now), crew = nightCrew(sched, workday);
+    if (!crew.length) return null;
+    const origin = findOrigin8(items, text, workday, index && index.idf);
+    const kind = nightKind || (origin ? 'tense' : 'new');
+    const log = nightLog(), load = nightLoad(log, workday);
+    const rows = nightRank(R.rows.filter(r => !roleOf(r.name)), crew, origin, kind, load, n => canon(n, roster));
+    nightCtx = { workday, kind, title: text.split('\n').map(x => x.trim()).find(Boolean) || '' };
+    let h = '';
+    if (origin){
+      const eds = (origin.v.editors || []).map(e => canon(e, roster) || e);
+      const off = eds.filter(e => !crew.includes(e));
+      h += `<div class="card fieldbox">8뉴스 원본 <b>${esc(origin.v.title)}</b>
+        <div class="hint" style="margin-top:2px">편집 ${esc(eds.join(', ') || '크레딧 없음')}${off.length ? ' · 오늘 야근 아님' : ''}</div></div>`;
+    } else {
+      const kh = new Date(now + KST).getUTCHours(), km = new Date(now + KST).getUTCMinutes();
+      h += `<div class="hint" style="margin:-4px 2px 8px">${kh === 21 && km < 15 ? '8뉴스 크레딧이 아직 다 모이지 않았을 수 있어요.' : '같은 기사를 오늘 8뉴스에서 찾지 못했어요.'}</div>`;
+    }
+    h += `<div class="group-title">오늘 야근 · ${rows.length}명 · 이번 아이템: ${NIGHT_KIND[kind]}${nightKind ? '' : ' (자동)'}</div>`;
+    h += '<div class="card">' + rows.map(r => {
+      const nl = r.night.n ? `오늘 밤 <b>${r.night.n}건</b>${r.night.tense ? ` (시제 ${r.night.tense})` : ''}` : '오늘 밤 0건';
+      const fm = r.field && r.field === R.best ? '<b style="color:var(--accent2)">분야 일치</b> · ' : '';
+      return `<div class="row">
+        <div class="fit rowhead">
+          <span class="name">${esc(r.name)}</span>
+          <div class="barwrap"><div class="bar" style="width:${r.adj}%"></div></div>
+          <span class="pct">${r.adj}%</span>
+          <button class="nbtn" data-assign="${esc(r.name)}" aria-label="${esc(r.name)}에게 ${NIGHT_KIND[kind]} 배정">배정</button>
+        </div>
+        <div class="meta">${r.orig ? '<span class="tag free">8뉴스에서 편집함</span> ' : ''}${fm}${nl}${tags(r.name, '야근')}</div>
+        <div class="detail">${r.similar.length
+          ? '<div class="hint" style="margin:0 0 4px">비슷했던 과거 아이템</div>' + r.similar.map(x => itemHTML(x.v)).join('')
+          : '<span style="color:var(--sub)">비슷한 과거 아이템 없음</span>'}</div>
+      </div>`;
+    }).join('') + '</div>';
+    h += nightLogHTML(log, workday);
+    return h;
+  }
+  function nightLogHTML(log, workday){
+    const list = log && log.day === workday ? log.list : [];
+    if (!list.length) return '<div class="hint" style="margin:8px 2px">배정을 누르면 오늘 밤 기록에 쌓이고, 이름 옆 건수에 반영돼요. 기록은 이 기기에만 남아요.</div>';
+    const hm = t => new Date(t + KST).toISOString().slice(11, 16);
+    return `<div class="group-title">오늘 밤 배정 기록 · ${list.length}건</div><div class="card">` +
+      list.map((e, i) => ({ e, i })).reverse().map(({ e, i }) => `<div class="nlog"><b>${hm(e.t)}</b><b>${esc(e.name)}</b>${esc(NIGHT_KIND[e.kind])}<span>${esc(e.title)}</span>
+        <button class="nbtn" data-undo="${i}" aria-label="${esc(e.name)} 배정 되돌리기">되돌리기</button></div>`).join('') + '</div>';
+  }
+  function bindNight(box){
+    bindRows(box);
+    box.querySelectorAll('[data-assign]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      const { workday, kind, title } = nightCtx;
+      let log = nightLog(); if (!log || log.day !== workday) log = { day: workday, list: [] };
+      log.list.push({ name: b.dataset.assign, kind, title: title.slice(0, 40), t: Date.now() });
+      nightSave(log); renderFit();
+    });
+    box.querySelectorAll('[data-undo]').forEach(b => b.onclick = () => {
+      const log = nightLog(); if (!log) return;
+      log.list.splice(+b.dataset.undo, 1); nightSave(log); renderFit();
+    });
+  }
   function renderFit(){
     const text = $('#article').value.trim();
     const box = $('#fitResult');
-    if (!text){ box.innerHTML = '<div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div>'; return; }
+    if (!text){
+      box.innerHTML = '<div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div>'
+        + (isNight() ? nightLogHTML(nightLog(), nightWorkday(Date.now())) : '');
+      bindNight(box); return;
+    }
     if (items.length && !index){ const from = Date.now() - (+LS.get('days', '60')) * DAY; index = buildIndex(items.filter(v => v.t >= from)); }
     const R = recommend(items.length ? index : null, text, roster, fitField, fieldOf);
     const now = Date.now();
@@ -1198,6 +1301,11 @@ function startApp(DEF){
     if (!sched) html += `<div class="warnbox">근무표가 연결되지 않아 휴무자도 함께 나와요. 설정에서 근무표 주소를 넣어주세요.</div>`;
     if (now < FIELD_SWITCH) html += `<div class="hint" style="margin:-4px 2px 8px">12월은 최근 3개월 크레딧으로 담당 분야를 추정해요. 점선 사각형이 추정한 분야예요.</div>`;
 
+    if (isNight()){
+      const nh = renderNight(R, text, now);
+      if (nh !== null){ box.innerHTML = html + nh; bindNight(box, text); return; }
+      html += '<div class="warnbox">오늘 야근자를 근무표에서 찾지 못해 전체 근무자를 보여 줘요.</div>';
+    }
     // 근무표로 대상 나누기
     const ok = eligibleShifts(fitProg, now);
     let rows = R.rows, groups;
