@@ -847,10 +847,16 @@ function nightRank(rows, crew, origin, kind, load, canonFn){
   return out.sort((a, b) => pin(b) - pin(a) || b.adj - a.adj || b.score - a.score);
 }
 
+// 지난달·이번 달 근무표 날짜별 합치기: 같은 날짜는 사람 칸끼리 합침(이번 달 값 우선)
+function mergeScheduleDays(prev, cur){
+  const out = { ...(prev || {}) };
+  for (const [k, v] of Object.entries(cur || {})) out[k] = { ...(out[k] || {}), ...v };
+  return out;
+}
 if (typeof module !== 'undefined') module.exports = {
   parseRoster, countBy, buildIndex, similarity, recommend, classifyField, periodStart, cateField, inferFields,
   parseCSV, parseSchedule, splitNames, eligibleShifts, FIELDS,
-  isNightTime, nightWorkday, nightCrew, findOrigin8, nightLoad, nightRank
+  isNightTime, nightWorkday, nightCrew, findOrigin8, nightLoad, nightRank, mergeScheduleDays
 };
 
 /* ================= 화면 ================= */
@@ -902,9 +908,9 @@ function startApp(DEF){
     return n;
   };
   // 배정 대상에서 빼는 역할: 근무표 메모·오늘 데스크 칸 → 명단에 적은 역할 순
-  const roleOf = name => {
+  const roleOf = (name, dayKey) => {
     if (sched && sched.roles[name]) return sched.roles[name];
-    if (sched && (sched.desks[todayKey()] || []).includes(name)) return '오늘 데스크';
+    if (sched && (sched.desks[dayKey || todayKey()] || []).includes(name)) return '오늘 데스크';
     return roster.info[name] && roster.info[name].role || null;
   };
 
@@ -1086,7 +1092,7 @@ function startApp(DEF){
       if (!s) throw new Error(`${y}년 ${m}월 탭을 찾지 못했어요`);
       if (d.getUTCDate() <= 7){   // 어제 야근자·최근 7일 근무일을 알기 위해 지난달도 읽음
         const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
-        try { const p = await fetchMonth(id, py, pm); if (p){ s.days = { ...p.days, ...s.days }; s.desks = { ...p.desks, ...s.desks }; } } catch (e){}
+        try { const p = await fetchMonth(id, py, pm); if (p){ s.days = mergeScheduleDays(p.days, s.days); s.desks = { ...p.desks, ...s.desks }; } } catch (e){}
       }
       sched = s;
       const today = s.days[todayKey()] || {};
@@ -1223,7 +1229,7 @@ function startApp(DEF){
     const origin = findOrigin8(items, text, workday, index && index.idf);
     const kind = nightKind || (origin ? 'tense' : 'new');
     const log = nightLog(), load = nightLoad(log, workday);
-    const rows = nightRank(R.rows.filter(r => !roleOf(r.name)), crew, origin, kind, load, n => canon(n, roster));
+    const rows = nightRank(R.rows.filter(r => !roleOf(r.name, workday)), crew, origin, kind, load, n => canon(n, roster));
     nightCtx = { workday, kind, title: text.split('\n').map(x => x.trim()).find(Boolean) || '' };
     let h = '';
     if (origin){
@@ -1242,8 +1248,8 @@ function startApp(DEF){
       return `<div class="row">
         <div class="fit rowhead">
           <span class="name">${esc(r.name)}</span>
-          <div class="barwrap"><div class="bar" style="width:${r.adj}%"></div></div>
-          <span class="pct">${r.adj}%</span>
+          <div class="barwrap"><div class="bar" style="width:${r.score}%"></div></div>
+          <span class="pct">${r.score}%</span>
           <button class="nbtn" data-assign="${esc(r.name)}" aria-label="${esc(r.name)}에게 ${NIGHT_KIND[kind]} 배정">배정</button>
         </div>
         <div class="meta">${r.orig ? '<span class="tag free">8뉴스에서 편집함</span> ' : ''}${fm}${nl}${tags(r.name, '야근')}</div>
@@ -1256,7 +1262,7 @@ function startApp(DEF){
     return h;
   }
   function nightLogHTML(log, workday){
-    const list = log && log.day === workday ? log.list : [];
+    const list = log && log.day === workday && Array.isArray(log.list) ? log.list : [];
     if (!list.length) return '<div class="hint" style="margin:8px 2px">배정을 누르면 오늘 밤 기록에 쌓이고, 이름 옆 건수에 반영돼요. 기록은 이 기기에만 남아요.</div>';
     const hm = t => new Date(t + KST).toISOString().slice(11, 16);
     return `<div class="group-title">오늘 밤 배정 기록 · ${list.length}건</div><div class="card">` +
@@ -1278,6 +1284,7 @@ function startApp(DEF){
     });
   }
   function renderFit(){
+    syncFitMode();
     const text = $('#article').value.trim();
     const box = $('#fitResult');
     if (!text){
@@ -1303,7 +1310,7 @@ function startApp(DEF){
 
     if (isNight()){
       const nh = renderNight(R, text, now);
-      if (nh !== null){ box.innerHTML = html + nh; bindNight(box, text); return; }
+      if (nh !== null){ box.innerHTML = html + nh; bindNight(box); return; }
       html += '<div class="warnbox">오늘 야근자를 근무표에서 찾지 못해 전체 근무자를 보여 줘요.</div>';
     }
     // 근무표로 대상 나누기
@@ -1593,12 +1600,12 @@ function startApp(DEF){
 
   $('#fitBtn').onclick = renderFit;
   $('#csvBtn').onclick = downloadCSV;
-  $('#clearArticle').onclick = () => { $('#article').value = ''; $('#fitResult').innerHTML = '<div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div>'; $('#article').focus(); };
+  $('#clearArticle').onclick = () => { $('#article').value = ''; nightKind = ''; renderFit(); $('#article').focus(); };
   $('#pasteBtn').onclick = async () => {
     try {
       const text = await navigator.clipboard.readText();
       if (!text.trim()){ status('복사된 내용이 없어요.'); return; }
-      $('#article').value = text;
+      $('#article').value = text; nightKind = '';
       renderFit();
       $('#fitResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e){

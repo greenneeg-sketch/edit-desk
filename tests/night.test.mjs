@@ -76,3 +76,12 @@ test('nightRank: 시제 수정이면 원본 편집자 맨 위, 나머지는 부�
   assert.deepEqual(off.map(r => r.name), ['나', '가', '다']);
   assert.ok(off.every(r => !r.orig));
 });
+
+test('mergeScheduleDays: 같은 날짜는 칸끼리 합침(전달 스포츠 야근 보존)', () => {
+  const prev = { '2026-11-30': { 가: '야근', 스: '야근' }, '2026-11-29': { 나: '일근' } };
+  const cur = { '2026-11-30': { 가: '야근', 다: '일근' }, '2026-12-01': { 라: '야근' } };
+  const m = L.mergeScheduleDays(prev, cur);
+  assert.deepEqual({ ...m['2026-11-30'] }, { 가: '야근', 스: '야근', 다: '일근' });
+  assert.deepEqual({ ...m['2026-12-01'] }, { 라: '야근' });
+  assert.deepEqual({ ...m['2026-11-29'] }, { 나: '일근' });
+});
