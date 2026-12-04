@@ -772,9 +772,52 @@ function eligibleShifts(prog, now){
   return WORKING;   // D리포트, 근무자 전체
 }
 
+/* ---- 야근 배정 ---- */
+const kstDate = ms => new Date(ms + KST).toISOString().slice(0, 10);
+// 야근 시간: KST 21:00 ~ 다음 날 09:00
+function isNightTime(nowMs){ const h = new Date(nowMs + KST).getUTCHours(); return h >= 21 || h < 9; }
+// 야근 근무일: 자정을 넘겨도 전날 근무로 봄
+function nightWorkday(nowMs){ return kstDate(nowMs - 9 * 3600 * 1000); }
+function nightCrew(sched, workday){
+  const d = sched && sched.days && sched.days[workday];
+  return d ? Object.keys(d).filter(n => d[n] === '야근') : [];
+}
+// 붙여 넣은 기사와 같은 기사를 그날 8뉴스에서 찾기
+const ORIGIN_MIN = 0.4;   // 12월 데이터: 나이트라인 재편집 454건 중 443건이 0.4 이상, 신규 122건 중 6건만 0.4 이상
+function findOrigin8(items, text, workday, idf){
+  const cand = (items || []).filter(v => v.progs && v.progs.includes('8뉴스') && kstDate(v.t) === workday && v.title);
+  if (!cand.length || !String(text || '').trim()) return null;
+  let useIdf = idf;
+  if (!useIdf){
+    const df = new Map(), tfs = cand.map(v => tokenize(v.title + '\n' + v.title + '\n' + (v.body || '')));
+    tfs.forEach(tf => { for (const k of tf.keys()) df.set(k, (df.get(k) || 0) + 1); });
+    useIdf = new Map(); for (const [k, n] of df) useIdf.set(k, Math.log((cand.length + 1) / (n + 0.5)) + 1);
+  }
+  const q = toVec(tokenize(text), useIdf);
+  let best = null;
+  for (const v of cand){
+    const s = cosine(q, toVec(tokenize(v.title + '\n' + v.title + '\n' + (v.body || '')), useIdf));
+    if (!best || s > best.sim) best = { v, sim: s };
+  }
+  return best && best.sim >= ORIGIN_MIN ? best : null;
+}
+const NIGHT_W = { new: 1, sketch: 0.5, tense: 0.1 };
+const NIGHT_PENALTY = 10;
+function nightLoad(log, workday){
+  const m = new Map();
+  if (!log || log.day !== workday) return m;
+  for (const e of log.list || []){
+    const x = m.get(e.name) || { n: 0, tense: 0, w: 0 };
+    x.n++; if (e.kind === 'tense') x.tense++; x.w += NIGHT_W[e.kind] || 0;
+    m.set(e.name, x);
+  }
+  return m;
+}
+
 if (typeof module !== 'undefined') module.exports = {
   parseRoster, countBy, buildIndex, similarity, recommend, classifyField, periodStart, cateField, inferFields,
-  parseCSV, parseSchedule, splitNames, eligibleShifts, FIELDS
+  parseCSV, parseSchedule, splitNames, eligibleShifts, FIELDS,
+  isNightTime, nightWorkday, nightCrew, findOrigin8, nightLoad
 };
 
 /* ================= 화면 ================= */
