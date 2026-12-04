@@ -59,3 +59,20 @@ test('nightLoad: 근무일이 같을 때만, 무게는 새 1·밑그림 0.5·시
   assert.equal(L.nightLoad(log, '2026-12-05').size, 0);
   assert.equal(L.nightLoad(null, '2026-12-05').size, 0);
 });
+
+test('nightRank: 시제 수정이면 원본 편집자 맨 위, 나머지는 부담 감점', () => {
+  const rows = [{ name: '가', score: 70 }, { name: '나', score: 60 }, { name: '다', score: 50 }, { name: '마', score: 90 }];
+  const crew = ['가', '나', '다'];
+  const origin = { v: { editors: ['다'] }, sim: 0.8 };
+  const load = new Map([['가', { n: 2, tense: 0, w: 2 }]]);
+  const t = L.nightRank(rows, crew, origin, 'tense', load, x => x);
+  assert.deepEqual(t.map(r => r.name), ['다', '나', '가']);
+  assert.equal(t[0].orig, true);
+  assert.equal(t.find(r => r.name === '가').adj, 50);
+  assert.deepEqual({ ...t.find(r => r.name === '가').night }, { n: 2, tense: 0 });
+  const n = L.nightRank(rows, crew, origin, 'new', load, x => x);
+  assert.deepEqual(n.map(r => r.name), ['나', '가', '다']);
+  const off = L.nightRank(rows, crew, { v: { editors: ['라'] }, sim: 0.8 }, 'tense', load, x => x);
+  assert.deepEqual(off.map(r => r.name), ['나', '가', '다']);
+  assert.ok(off.every(r => !r.orig));
+});

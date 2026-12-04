@@ -814,10 +814,22 @@ function nightLoad(log, workday){
   return m;
 }
 
+// 야근 순서: 시제 수정이면 8뉴스 원본 편집자(오늘 야근자일 때) 맨 위, 나머지는 오늘 밤 부담만큼 감점
+function nightRank(rows, crew, origin, kind, load, canonFn){
+  const inCrew = new Set(crew), cf = canonFn || (x => x);
+  const eds = new Set(origin && origin.v ? (origin.v.editors || []).map(cf).filter(Boolean) : []);
+  const out = rows.filter(r => inCrew.has(r.name)).map(r => {
+    const l = load.get(r.name) || { n: 0, tense: 0, w: 0 };
+    return { ...r, night: { n: l.n, tense: l.tense }, adj: Math.max(0, r.score - Math.round(l.w * NIGHT_PENALTY)), orig: eds.has(r.name) };
+  });
+  const pin = r => kind === 'tense' && r.orig ? 1 : 0;
+  return out.sort((a, b) => pin(b) - pin(a) || b.adj - a.adj || b.score - a.score);
+}
+
 if (typeof module !== 'undefined') module.exports = {
   parseRoster, countBy, buildIndex, similarity, recommend, classifyField, periodStart, cateField, inferFields,
   parseCSV, parseSchedule, splitNames, eligibleShifts, FIELDS,
-  isNightTime, nightWorkday, nightCrew, findOrigin8, nightLoad
+  isNightTime, nightWorkday, nightCrew, findOrigin8, nightLoad, nightRank
 };
 
 /* ================= 화면 ================= */
