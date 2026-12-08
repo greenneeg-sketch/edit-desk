@@ -54,9 +54,15 @@ jobs:
           if [ "$NAP" = "0" ]; then echo "사슬 잇지 않음"; exit 0; fi
           if [ "$NAP" -gt 13 ]; then NAP=13; fi   # 예전 사슬이 넘긴 값도 15분 주기로 맞춤
           sleep $(( NAP * 60 ))
+          # 20분 넘게 '대기'에 멈춘 실행은 GitHub 쪽에서 걸린 것이라 취소 (그게 남아 있으면 사슬이 계속 건너뛰어 끊김)
+          now=$(date -u +%s)
+          for id in $(gh run list --workflow collect.yml --limit 20 --json databaseId,status,createdAt \
+            --jq ".[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"pending\" or .status==\"waiting\") | select(($now - (.createdAt | fromdateiso8601)) > 1200) | .databaseId"); do
+            echo "멈춘 대기 실행 취소: $id"; gh run cancel "$id" || true
+          done
           # 이미 대기 중이거나 도는 다른 실행이 있으면 사슬이 둘이 되지 않도록 건너뜀
-          others=$(gh run list --workflow collect.yml --limit 20 --json databaseId,status \
-            --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"in_progress\" or .status==\"pending\" or .status==\"waiting\")] | length")
+          others=$(gh run list --workflow collect.yml --limit 20 --json databaseId,status,createdAt \
+            --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"in_progress\" or .status==\"pending\" or .status==\"waiting\") | select(($now - (.createdAt | fromdateiso8601)) <= 1200 or .status==\"in_progress\")] | length")
           if [ "$others" != "0" ]; then echo "다른 실행이 있어 건너뜀 ($others)"; exit 0; fi
           gh workflow run collect.yml --ref main -f days=2 -f nap=13
           echo "다음 실행 요청함"

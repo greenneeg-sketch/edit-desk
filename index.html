@@ -1040,7 +1040,7 @@ function startApp(DEF){
       updated = j.updated || 0;
       const age = Date.now() - updated;
       $('#staleWarn').style.display = age > 3600e3 ? 'block' : 'none';
-      $('#staleWarn').textContent = `자동 수집이 ${Math.floor(age / 60000)}분째 멈춰 있어요 (마지막 ${fmtDate(updated)}). SBS 홈페이지 구조가 바뀌었을 수 있으니 담당자에게 알려주세요.`;
+      $('#staleWarn').textContent = `자동 수집이 ${Math.floor(age / 60000)}분째 멈춰 있어요 (마지막 ${fmtDate(updated)}). GitHub 실행이 멈췄거나 SBS 홈페이지 구조가 바뀌었을 수 있어요. 담당자에게 알려 주세요.`;
       index = null;
       recompute(); renderAll();
       showDataStatus();
