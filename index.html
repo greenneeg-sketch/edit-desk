@@ -33,10 +33,6 @@
   header{position:sticky;top:0;z-index:20;background:var(--bg);
     border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 16px 0}
   .top{display:flex;align-items:center;gap:8px;position:relative}
-  #guideMenu{position:absolute;right:0;top:100%;margin-top:6px;z-index:50;background:var(--panel-2);border:1px solid var(--line-2);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column;min-width:190px}
-  #guideMenu[hidden]{display:none}
-  #guideMenu a{padding:12px 14px;border-radius:8px;color:inherit;text-decoration:none;font-size:15px}
-  #guideMenu a:hover,#guideMenu a:focus{background:var(--line)}
   .top h1{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0;flex:1}
   #status{font-size:12px;color:var(--sub);margin:2px 0 6px;min-height:18px}
   nav{display:flex;overflow-x:auto;scrollbar-width:none}
@@ -255,12 +251,8 @@
  <div class="hwrap">
   <div class="top">
     <h1>편집 배정 보드</h1>
-    <button class="btn small ghost" id="guideBtn" aria-expanded="false" aria-controls="guideMenu">설명서</button>
+    <a class="btn small ghost" id="guideBtn" href="guide.html" style="text-decoration:none;display:inline-flex;align-items:center">설명서</a>
     <button class="btn small ghost" id="syncBtn" title="자동 수집된 최신 데이터를 다시 불러와요">다시 불러오기</button>
-    <div id="guideMenu" hidden>
-      <a href="guide.html">팀원용 설명서</a>
-      <a href="guide-desk.html" id="guideDesk" hidden>데스크·팀장용 설명서</a>
-    </div>
   </div>
   <div id="status">불러오는 중…</div>
   <nav>
@@ -478,16 +470,16 @@
     <div class="hint" id="dataInfo" style="margin-top:12px"></div>
     <div class="hint">현황은 직전 3개월까지 보고, 그 이전 자료는 계속 모아 두어 연간 탭에서 봐요. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧, SBS 뉴스 유튜브 설명란의 "영상편집" 크레딧(10시·12시 뉴스, 자막뉴스 등)에서 15분마다 자동으로 모읍니다. 같은 영상은 하나로 셉니다. "다시 불러오기"는 이미 모은 최신 데이터를 다시 받아오는 버튼이에요. 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사(8뉴스·오뉴스는 제목이 같을 때만)는 <b>재편집</b>으로 따로 셉니다.</div>
     <div style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line)">
-      <label for="admPw">팀장·데스크 메뉴</label>
+      <div style="display:flex;align-items:baseline;gap:12px"><label for="admPw" style="margin-top:0">관리자</label><a href="a-guide.html" id="guideDesk" hidden style="font-size:14px;color:#6CB4FF">관리자 설명서</a></div>
       <div id="admLocked" style="display:flex;gap:8px">
-        <input id="admPw" type="password" autocomplete="off" placeholder="팀장·데스크 비밀번호" style="flex:1">
+        <input id="admPw" type="password" autocomplete="off" placeholder="관리자 비밀번호" style="flex:1">
         <button class="btn" id="admBtn">열기</button>
       </div>
       <div id="admOpen" hidden style="display:flex;gap:8px;align-items:center">
         <span class="hint" style="margin:0;flex:1">이 기기에서 "점수" 탭이 열려 있어요.</span>
         <button class="btn small" id="admLock" style="background:none;border:1px solid var(--line-2);color:var(--text)">이 기기에서 잠그기</button>
       </div>
-      <div class="hint" id="admMsg">배정 엑셀로 점수를 계산하는 "점수" 탭이 열려요.</div>
+      <div class="hint" id="admMsg"></div>
     </div>
   </section>
 </main>
@@ -1742,10 +1734,6 @@ function startApp(DEF){
     $('#admOpen').hidden = !on; $('#admOpen').style.display = on ? 'flex' : 'none';
   }
   admShow(LS.get('adm', '') === '1');
-  const guideToggle = open => { $('#guideMenu').hidden = !open; $('#guideBtn').setAttribute('aria-expanded', open); };
-  $('#guideBtn').onclick = e => { e.stopPropagation(); guideToggle($('#guideMenu').hidden); };
-  document.addEventListener('click', e => { if (!e.target.closest('#guideMenu')) guideToggle(false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') guideToggle(false); });
   $('#admBtn').onclick = async () => {
     $('#admMsg').textContent = '확인하는 중이에요.';
     if (await admCheck($('#admPw').value)){
