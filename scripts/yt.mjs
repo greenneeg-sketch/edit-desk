@@ -4,11 +4,21 @@ export const YT_CHANNEL = 'UCkinYTS9IHqOEwR1Sze2JTw';
 export const YT_UPLOADS = 'UUkinYTS9IHqOEwR1Sze2JTw';
 const KST = 9 * 3600e3;
 
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let lastCall = 0;
+// 검색은 분당 호출 수 제한이 있어 1.5초 간격으로, 429(rateLimitExceeded)는 30초·60초…씩 기다렸다 5번까지 다시
 export async function ytApi(path, params, key = process.env.YT_KEY){
-  const r = await fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams({ ...params, key }));
-  const j = await r.json();
-  if (j.error){ const e = new Error(j.error.code + ' ' + (j.error.errors && j.error.errors[0] && j.error.errors[0].reason || j.error.message)); e.reason = j.error.errors && j.error.errors[0] && j.error.errors[0].reason; throw e; }
-  return j;
+  for (let tryNo = 0; ; tryNo++){
+    const gap = path === 'search' ? 1500 : 150;
+    const since = Date.now() - lastCall; if (since < gap) await wait(gap - since);
+    lastCall = Date.now();
+    const r = await fetch('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams({ ...params, key }));
+    const j = await r.json();
+    const reason = j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason;
+    if (j.error && (r.status === 429 || /rateLimit/i.test(reason || '')) && tryNo < 5){ await wait(30000 * (tryNo + 1)); continue; }
+    if (j.error){ const e = new Error(j.error.code + ' ' + (reason || j.error.message)); e.reason = reason; throw e; }
+    return j;
+  }
 }
 
 // "영상편집 : 가가가, 나나나 디자인 : 다다다" → ['가가가','나나나']

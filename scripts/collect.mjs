@@ -228,7 +228,8 @@ async function main(){
     try {
       const yts = await ytUploads(sinceMs - 12 * 3600e3);
       const r = mergeYt(db, yts);
-      console.log(`유튜브 영상 ${yts.length} · 크레딧 있음 ${yts.filter(y => y.editors.length).length} · 홈페이지와 같은 것 ${r.matched} · 새로 더함 ${r.added}`);
+      const lastCred = Math.max(0, ...yts.filter(y => y.editors.length).map(y => y.t));
+      console.log(`유튜브 영상 ${yts.length} · 크레딧 있음 ${yts.filter(y => y.editors.length).length}(가장 최근 ${lastCred ? new Date(lastCred + KST).toISOString().slice(5, 16) : '-'}) · 홈페이지와 같은 것 ${r.matched} · 새로 더함 ${r.added}`);
     } catch (e){ console.warn('유튜브 실패', e.message); }
   }
 
