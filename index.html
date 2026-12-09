@@ -32,7 +32,11 @@
 
   header{position:sticky;top:0;z-index:20;background:var(--bg);
     border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 16px 0}
-  .top{display:flex;align-items:center;gap:8px}
+  .top{display:flex;align-items:center;gap:8px;position:relative}
+  #guideMenu{position:absolute;right:0;top:100%;margin-top:6px;z-index:50;background:var(--panel-2);border:1px solid var(--line-2);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45);padding:6px;display:flex;flex-direction:column;min-width:190px}
+  #guideMenu[hidden]{display:none}
+  #guideMenu a{padding:12px 14px;border-radius:8px;color:inherit;text-decoration:none;font-size:15px}
+  #guideMenu a:hover,#guideMenu a:focus{background:var(--line)}
   .top h1{font-size:18px;font-weight:800;letter-spacing:-.02em;margin:0;flex:1}
   #status{font-size:12px;color:var(--sub);margin:2px 0 6px;min-height:18px}
   nav{display:flex;overflow-x:auto;scrollbar-width:none}
@@ -251,7 +255,12 @@
  <div class="hwrap">
   <div class="top">
     <h1>편집 배정 보드</h1>
+    <button class="btn small ghost" id="guideBtn" aria-expanded="false" aria-controls="guideMenu">설명서</button>
     <button class="btn small ghost" id="syncBtn" title="자동 수집된 최신 데이터를 다시 불러와요">다시 불러오기</button>
+    <div id="guideMenu" hidden>
+      <a href="https://claude.ai/artifact/QVby192btPMs6VwQfS1K1N" target="_blank" rel="noopener">팀원용 설명서</a>
+      <a href="https://claude.ai/artifact/RUMDTu36ffNBzTRbFDRZUK" target="_blank" rel="noopener" id="guideDesk" hidden>데스크·팀장용 설명서</a>
+    </div>
   </div>
   <div id="status">불러오는 중…</div>
   <nav>
@@ -1728,10 +1737,15 @@ function startApp(DEF){
   }
   function admShow(on){
     $('#scoreNav').hidden = !on;
+    $('#guideDesk').hidden = !on;
     $('#admLocked').style.display = on ? 'none' : 'flex';
     $('#admOpen').hidden = !on; $('#admOpen').style.display = on ? 'flex' : 'none';
   }
   admShow(LS.get('adm', '') === '1');
+  const guideToggle = open => { $('#guideMenu').hidden = !open; $('#guideBtn').setAttribute('aria-expanded', open); };
+  $('#guideBtn').onclick = e => { e.stopPropagation(); guideToggle($('#guideMenu').hidden); };
+  document.addEventListener('click', e => { if (!e.target.closest('#guideMenu')) guideToggle(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') guideToggle(false); });
   $('#admBtn').onclick = async () => {
     $('#admMsg').textContent = '확인하는 중이에요.';
     if (await admCheck($('#admPw').value)){
