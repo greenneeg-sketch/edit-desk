@@ -17,7 +17,7 @@
   /* 편집실 타임라인을 본뜬 화면: 그래파이트 바탕, 플레이헤드 파랑, 탤리 빨강, 프리미어식 라벨 색 */
   :root{
     --bg:#1C1E22; --panel:#24272D; --panel-2:#2B2F36; --line:#383D46; --line-2:#454B56;
-    --text:#ECEEF1; --sub:#A6ADB9; --faint:#7C8492;
+    --text:#ECEEF1; --sub:#A6ADB9; --faint:#8B93A1;
     --playhead:#3D9BFF; --playhead-ink:#06223F; --tally:#E8443A; --warn:#E9B24A;
     --clip-none:#717A88;
     --r-s:6px; --r-m:10px; --r-l:14px;
@@ -46,11 +46,15 @@
   section{display:none} section.on{display:block}
 
   /* 필터: 가로로 미는 칩 */
-  .seg{display:flex;gap:6px;margin:0 -16px 10px;padding:0 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .seg{display:flex;gap:6px;margin:0 -16px 8px;padding:0 16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .seg::-webkit-scrollbar{display:none}
-  .seg button{flex:none;min-height:40px;padding:0 14px;white-space:nowrap;background:var(--panel);color:var(--sub);
+  .seg button{flex:none;min-height:38px;padding:0 14px;white-space:nowrap;background:var(--panel);color:var(--sub);
     border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:600;cursor:pointer}
-  .seg button.on{background:var(--playhead);border-color:var(--playhead);color:var(--playhead-ink)}
+  .seg button.on{background:rgba(61,155,255,.16);border-color:var(--playhead);color:#D6EAFF}
+  .seg.primary button.on{background:var(--playhead);border-color:var(--playhead);color:var(--playhead-ink)}
+  .seg button:not(.on):hover{border-color:var(--line-2);color:var(--text)}
+  /* 옆으로 더 있는 줄은 오른쪽 끝을 흐리게 */
+  .seg.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
 
   .btn{min-height:44px;background:var(--playhead);color:var(--playhead-ink);border:0;border-radius:var(--r-m);
     padding:0 16px;font-size:15px;font-weight:700;cursor:pointer}
@@ -270,7 +274,7 @@
   <div class="warnbox" id="staleWarn" role="status" style="display:none"></div>
   <!-- 현황 -->
   <section id="tab-stats" class="on">
-    <div class="seg" id="periodSeg">
+    <div class="seg primary" id="periodSeg">
       <button data-p="today">오늘</button>
       <button data-p="week">이번 주</button>
       <button data-p="d7" class="on">최근 7일</button>
@@ -323,7 +327,7 @@
     </div>
     <textarea id="article" placeholder="새 아이템 기사 내용을 붙여넣으세요. 제목만 넣어도 됩니다."></textarea>
     <label>배정 시간</label>
-    <div class="seg" id="fitModeSeg">
+    <div class="seg primary" id="fitModeSeg">
       <button data-m="day">낮 배정</button>
       <button data-m="night">야근 배정</button>
     </div>
@@ -366,7 +370,7 @@
 
   <!-- 연간 -->
   <section id="tab-year">
-    <div class="seg" id="yearSeg"></div>
+    <div class="seg primary" id="yearSeg"></div>
     <div class="seg" id="yearProgSeg">
       <button data-g="" class="on">전체</button>
       <button data-g="모닝와이드">모닝와이드</button>
@@ -393,7 +397,7 @@
         <input type="file" id="scFile" accept=".zip,.xlsx,.xls" multiple hidden>
       </div>
       <div class="hint" id="scMsg"></div>
-      <div class="seg" id="scMonths" style="margin-top:10px"></div>
+      <div class="seg primary" id="scMonths" style="margin-top:10px"></div>
     </div>
     <div id="scBody"><div class="empty">아직 넣은 배정 엑셀이 없어요.</div></div>
     <details class="card" style="padding:12px 14px" id="scRuleBox">
@@ -420,7 +424,7 @@
 
   <div id="personSheet" class="psheet" hidden role="dialog" aria-modal="true" aria-labelledby="psTitle">
     <div class="pshead"><h2 id="psTitle">개인 기록</h2><button class="btn small" id="psClose" aria-label="닫기" style="background:none;border:1px solid var(--line-2);color:var(--text)">닫기</button></div>
-    <div class="seg" id="psSeg"><button data-r="1">올해</button><button data-r="3">최근 3년</button><button data-r="all" class="on">2023년부터</button></div>
+    <div class="seg primary" id="psSeg"><button data-r="1">올해</button><button data-r="3">최근 3년</button><button data-r="all" class="on">2023년부터</button></div>
     <div class="seg" id="psBaseSeg" aria-label="집계 기준"><button data-b="hp">해마다 비교 (홈페이지만)</button><button data-b="all">유튜브 포함</button></div>
     <div id="psBody"></div>
   </div>
@@ -467,7 +471,7 @@
     </select>
 
     <button class="btn" id="saveBtn" style="width:100%;margin-top:16px">저장</button>
-    <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">🔗 내 설정 담은 공유 링크</button>
+    <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">내 설정 담은 공유 링크 만들기</button>
     <div class="hint">기본 명단·근무표는 비밀번호만 넣으면 적용돼요. 여기서 명단을 고쳤다면 이 링크로 고친 내용을 다른 사람에게 넘길 수 있어요.</div>
     <div class="hint" id="dataInfo" style="margin-top:12px"></div>
     <div class="hint">현황은 직전 3개월까지 보고, 그 이전 자료는 계속 모아 두어 연간 탭에서 봐요. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧, SBS 뉴스 유튜브 설명란의 "영상편집" 크레딧(10시·12시 뉴스, 자막뉴스 등)에서 15분마다 자동으로 모읍니다. 같은 영상은 하나로 셉니다. "다시 불러오기"는 이미 모은 최신 데이터를 다시 받아오는 버튼이에요. 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사(8뉴스·오뉴스는 제목이 같을 때만)는 <b>재편집</b>으로 따로 셉니다.</div>
@@ -954,6 +958,11 @@ function startApp(DEF){
     if (b.dataset.tab === 'year') loadYear();
     if (b.dataset.tab === 'score') renderScore();
   });
+  // 옆으로 넘치는 칩 줄에 .more (끝까지 밀면 사라짐)
+  function segFade(){ document.querySelectorAll('.seg').forEach(el => el.classList.toggle('more', el.scrollWidth - el.clientWidth - el.scrollLeft > 4)); }
+  addEventListener('resize', segFade);
+  document.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('seg')) segFade(); }, true);
+  new MutationObserver(() => requestAnimationFrame(segFade)).observe(document.body, { attributes: true, attributeFilter: ['class', 'hidden'], subtree: true });
   function seg(id, key, cb){
     document.querySelectorAll(id + ' button').forEach(b => b.onclick = () => {
       document.querySelectorAll(id + ' button').forEach(x => x.classList.toggle('on', x === b));
@@ -1716,8 +1725,9 @@ function startApp(DEF){
     const recent = items.filter(v => v.t >= from);
     const miss = recent.filter(v => !v.editors.length);
     $('#missList').innerHTML = miss.length
-      ? `<div class="hint" style="margin:0 0 6px">${miss.length}건 / 전체 ${recent.length}건</div>` + miss.slice(0, 100).map(itemHTML).join('')
+      ? `<div class="hint" style="margin:0 0 6px">${miss.length}건 / 전체 ${recent.length}건</div>` + miss.slice(0, 20).map(itemHTML).join('') + (miss.length > 20 ? `<button class="btn ghost small" id="missMore" style="width:100%;margin:10px 0 6px">나머지 ${Math.min(miss.length, 100) - 20}건 더 보기</button>` : '')
       : '<span style="color:var(--sub)">없음</span>';
+    const mm = $('#missMore'); if (mm) mm.onclick = () => { mm.insertAdjacentHTML('beforebegin', miss.slice(20, 100).map(itemHTML).join('')); mm.remove(); };
     if (!roster.members.length){ $('#unknownNames').innerHTML = '<span style="color:var(--sub)">명단이 비어 있어 모든 이름을 집계 중입니다.</span>'; return; }
     const cnt = new Map();
     recent.forEach(v => v.editors.forEach(e => { if (!canon(e, roster)) cnt.set(e, (cnt.get(e) || 0) + 1); }));
