@@ -1,3 +1,6 @@
 {
- "uploadsOldest": "2026-08-09"
+ "uploadsOldest": "2026-08-09",
+ "nextEnd": "2025-11-01T15:00:00.000Z",
+ "done": false,
+ "lastRun": "2026-12-09T08:33:52.534Z"
 }
