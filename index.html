@@ -258,8 +258,8 @@
     <button class="btn small ghost" id="guideBtn" aria-expanded="false" aria-controls="guideMenu">설명서</button>
     <button class="btn small ghost" id="syncBtn" title="자동 수집된 최신 데이터를 다시 불러와요">다시 불러오기</button>
     <div id="guideMenu" hidden>
-      <a href="https://claude.ai/artifact/QVby192btPMs6VwQfS1K1N" target="_blank" rel="noopener">팀원용 설명서</a>
-      <a href="https://claude.ai/artifact/RUMDTu36ffNBzTRbFDRZUK" target="_blank" rel="noopener" id="guideDesk" hidden>데스크·팀장용 설명서</a>
+      <a href="guide.html">팀원용 설명서</a>
+      <a href="guide-desk.html" id="guideDesk" hidden>데스크·팀장용 설명서</a>
     </div>
   </div>
   <div id="status">불러오는 중…</div>
@@ -1749,12 +1749,12 @@ function startApp(DEF){
   $('#admBtn').onclick = async () => {
     $('#admMsg').textContent = '확인하는 중이에요.';
     if (await admCheck($('#admPw').value)){
-      LS.set('adm', '1'); admShow(true); $('#admPw').value = '';
+      LS.set('adm', '1'); try { localStorage.setItem('es_admpw', $('#admPw').value); } catch (e){} admShow(true); $('#admPw').value = '';
       $('#admMsg').textContent = '위쪽 탭에 "점수"가 생겼어요.';
     } else $('#admMsg').textContent = '비밀번호가 맞지 않아요.';
   };
   $('#admPw').onkeydown = e => { if (e.key === 'Enter') $('#admBtn').click(); };
-  $('#admLock').onclick = () => { LS.set('adm', ''); admShow(false); $('#admMsg').textContent = '이 기기에서 잠갔어요.';
+  $('#admLock').onclick = () => { LS.set('adm', ''); try { localStorage.removeItem('es_admpw'); } catch (e){} admShow(false); $('#admMsg').textContent = '이 기기에서 잠갔어요.';
     if ($('#scoreNav').classList.contains('on')) document.querySelector('nav button[data-tab="stats"]').click(); };
 
   // 저장소: IndexedDB (달별 기록). 브라우저 밖으로 나가지 않음
