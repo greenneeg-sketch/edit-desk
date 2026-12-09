@@ -30,3 +30,26 @@ noEd.forEach(v => console.log('크레딧없음', v.title.slice(0, 40), '| 설명
 
 import fs from 'node:fs';
 fs.writeFileSync('yt-probe.json', JSON.stringify(vids.map(v => ({ id: v.resourceId && v.resourceId.videoId, t: v.publishedAt, title: v.title, credit: ((v.description || '').match(/영상\s*편집\s*[:：][^\n]*/) || [''])[0], tail: (v.description || '').slice(-200) }))));
+
+// 홈페이지 기사(data/articles.json)와 비교: 합계만 출력(공개 로그라 이름은 찍지 않음)
+const hp = Object.values(JSON.parse(fs.readFileSync('data/articles.json', 'utf8')).articles).filter(a => a.t >= since && a.editors && a.editors.length);
+const core = t => String(t).replace(/\s*\/\s*SBS.*$/, '').replace(/\([^)]*\)|\[[^\]]*\]|#\S+/g, ' ').replace(/[^가-힣A-Za-z0-9]/g, '');
+const bg = s => { const m = new Map(); for (let i = 0; i < s.length - 1; i++){ const k = s.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; };
+const dice = (A, B) => { let x = 0, n = 0; for (const [k, v] of A){ x += Math.min(v, B.get(k) || 0); n += v; } for (const v of B.values()) n += v; return n ? 2 * x / n : 0; };
+const names = d => ((d.match(/영상\s*편집\s*[:：]\s*([^\n]*)/) || [, ''])[1].split(/\s*(?:디자인|그래픽|제작|구성|취재|촬영|CG|자막)\s*[:：]/)[0].match(/[가-힣]{2,4}/g) || []);
+const progOf = v => { const m = v.title.match(/\/\s*SBS\s*([^\/|#]+)$/) || v.title.match(/^\[([^\]]+)\]/); return m ? m[1].replace(/\s/g, '') : '(표시 없음)'; };
+const hpB = hp.map(a => ({ a, bg: bg(core(a.title)) }));
+let matched = 0, ytOnly = 0; const onlyBy = {}, allBy = {};
+const ytNames = new Set(), hpNames = new Set(hp.flatMap(a => a.editors));
+for (const v of vids){
+  const ns = names(v.description || ''); if (!ns.length) continue;
+  ns.forEach(n => ytNames.add(n));
+  const t = Date.parse(v.publishedAt), B = bg(core(v.title));
+  const hit = hpB.find(h => Math.abs(h.a.t - t) < 36 * 3600e3 && dice(B, h.bg) >= 0.6);
+  const p = progOf(v); allBy[p] = (allBy[p] || 0) + 1;
+  if (hit) matched++; else { ytOnly++; onlyBy[p] = (onlyBy[p] || 0) + 1; }
+}
+console.log(`비교(최근 ${process.env.HOURS || 48}시간) 홈페이지 크레딧 기사 ${hp.length} · 유튜브 크레딧 영상 ${matched + ytOnly} → 홈페이지와 같은 것 ${matched}, 유튜브에만 ${ytOnly}`);
+console.log('유튜브 크레딧 영상 프로그램별', JSON.stringify(Object.entries(allBy).sort((a, b) => b[1] - a[1]).slice(0, 20)));
+console.log('유튜브에만 있는 것 프로그램별', JSON.stringify(Object.entries(onlyBy).sort((a, b) => b[1] - a[1]).slice(0, 20)));
+console.log('편집자 이름 수: 유튜브', ytNames.size, '· 홈페이지', hpNames.size, '· 겹침', [...ytNames].filter(n => hpNames.has(n)).length);
