@@ -60,8 +60,8 @@ if (MODE === 'uploads'){
       pg.nextEnd = new Date(end).toISOString();
       await fs.writeFile(PROG, JSON.stringify(pg, null, 1));
     }
-  } catch (e){ if (/quota/i.test(e.reason || e.message)) quota = true; else throw e; }
+  } catch (e){ if (/quota|rateLimit/i.test(e.reason || e.message)) quota = true; else throw e; }
   pg.done = end <= stop; pg.lastRun = new Date().toISOString();
   await fs.writeFile(PROG, JSON.stringify(pg, null, 1));
-  console.log(`검색 ${weeks}주 · 같은 것 ${total.matched} · 새로 더함 ${total.added} · 다음 위치 ${pg.nextEnd || '-'}${quota ? ' · 오늘 한도 다 씀' : ''}${pg.done ? ' · 끝' : ''}`);
+  console.log(`검색 ${weeks}주 · 같은 것 ${total.matched} · 새로 더함 ${total.added} · 다음 위치 ${pg.nextEnd || '-'}${quota ? ' · 한도에 걸려 멈춤(저장함)' : ''}${pg.done ? ' · 끝' : ''}`);
 }
