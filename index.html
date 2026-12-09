@@ -1976,7 +1976,7 @@ function startApp(DEF){
       ${r.pts === null ? '<option value="" selected>미정</option>' : ''}${vals.map(v => `<option value="${v}" ${r.pts === v ? 'selected' : ''}>${v}점${r.pts !== r.base && v === r.base ? ' (규칙)' : ''}</option>`).join('')}</select>`; };
     const detail = p => {
       const bh = (p.bl || []).length ? `<div class="group-title">데스크 추가 점수 · ${p.bl.length}건</div>` + p.bl.map(b => `<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px">
-        <b style="min-width:44px">${b.pts > 0 ? '+' : ''}${b.pts}</b><span style="flex:1;min-width:0">${esc(b.why || '이유 없음')}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(b.date)}${b.title ? ' · ' + esc(b.title) : ''}${b.by ? ' · ' + esc(b.by) : ''}</span></span></div>`).join('') : '';
+        <b style="min-width:44px">${b.pts > 0 ? '+' : ''}${b.pts}</b><span style="flex:1;min-width:0">${esc(b.why || '내용 없음')}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(b.date)}${b.title ? ' · ' + esc(b.title) : ''}${b.by ? ' · ' + esc(b.by) : ''}</span></span></div>`).join('') : '';
       return bh + detailList(p);
     };
     const detailList = p => {
@@ -2066,8 +2066,8 @@ function startApp(DEF){
         XLSX.utils.book_append_sheet(wb, det, '배정 목록');
         const bl = bonusAll.filter(b => names.has(b.name)).sort((a, b) => a.date.localeCompare(b.date));
         if (bl.length){
-          const bs = XLSX.utils.aoa_to_sheet([['날짜', '이름', '추가점수', '이유', '관련 기사', '적은 사람'], ...bl.map(b => [b.date, b.name, b.pts, b.why, b.title, b.by])]);
-          bs['!cols'] = [{ wch: 11 }, { wch: 9 }, { wch: 8 }, { wch: 24 }, { wch: 44 }, { wch: 10 }];
+          const bs = XLSX.utils.aoa_to_sheet([['날짜', '이름', '추가점수', '내용'], ...bl.map(b => [b.date, b.name, b.pts, b.why])]);
+          bs['!cols'] = [{ wch: 11 }, { wch: 9 }, { wch: 8 }, { wch: 60 }];
           XLSX.utils.book_append_sheet(wb, bs, '추가 점수');
         }
         XLSX.writeFile(wb, `편집 점수표 ${selM.join('_')}.xlsx`);
@@ -2178,7 +2178,7 @@ function parseBonusRows(rows, year){
   if (hi < 0) return null;
   const h = rows[hi].map(c => String(c || '').replace(/\s/g, ''));
   const col = re => h.findIndex(x => re.test(x));
-  const C = { date: col(/^날짜/), name: col(/^이름/), pts: col(/^추가점수/), why: col(/^이유/), title: col(/^관련기사/), by: col(/^적은사람/) };
+  const C = { date: col(/^날짜/), name: col(/^이름/), pts: col(/^추가점수/), why: col(/^(내용|이유)/), title: col(/^관련기사/), by: col(/^적은사람/) };
   const g = (r, k) => C[k] >= 0 && r[C[k]] != null ? String(r[C[k]]).trim() : '';
   const toDate = t => {
     let m = t.match(/^(20\d\d)\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);

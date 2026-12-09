@@ -110,6 +110,9 @@ test('parseBonusRows: 추가 점수 양식 읽기', () => {
   assert.equal(b[1].date, '2026-12-10'); assert.equal(b[1].name, '나나나'); assert.equal(b[1].pts, -0.5);
   assert.equal(b[2].date, '2026-12-11');
   assert.equal(L.parseBonusRows([['제목', '편집기자']], 2026), null);
+  // 새 양식: 날짜·이름·추가점수·내용
+  const nb = L.parseBonusRows([['날짜', '이름', '추가점수', '내용'], ['2026-12-09', '가가가', '1', '급하게 온 8리 단독']], 2026);
+  assert.equal(nb.length, 1); assert.equal(nb[0].why, '급하게 온 8리 단독');
 });
 
 test('eligibleShifts: 10시·12시 뉴스는 일근·11시 근무자', () => {
