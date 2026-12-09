@@ -185,6 +185,21 @@
   .hbars .hb .t i:last-child{border-radius:0 4px 4px 0}
   .hbars .hb .n{text-align:right;font-size:13px;font-weight:700}
   .ytable{width:100%;border-collapse:collapse;font-size:14px}
+  .psheet{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+  .psheet>*{max-width:760px;margin-left:auto;margin-right:auto}
+  .pshead{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .pshead h2{flex:1;margin:0;font-size:20px;font-weight:800}
+  .pstat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .pstat .card{padding:14px;margin:0}
+  .pstat b{display:block;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:4px}
+  .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:560px){ .pgrid{grid-template-columns:1fr} }
+  .plist{padding:12px 14px;margin:0}
+  .plist h3{font-size:15px;margin:0 0 8px}
+  .pline{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .pline:last-child{border-bottom:0}
+  .pline i{display:block;height:6px;border-radius:3px;background:var(--playhead);opacity:.55}
+  .pline span:last-child{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
   .dgrid-wrap{overflow-x:auto;margin:8px 0 10px;-webkit-overflow-scrolling:touch}
   .dgrid{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
   .dgrid th,.dgrid td{border:1px solid var(--line-2);padding:4px 3px;min-width:30px;text-align:center;white-space:nowrap}
@@ -393,6 +408,11 @@
     </details>
   </section>
 
+  <div id="personSheet" class="psheet" hidden role="dialog" aria-modal="true" aria-labelledby="psTitle">
+    <div class="pshead"><h2 id="psTitle">개인 기록</h2><button class="btn small" id="psClose" aria-label="닫기" style="background:none;border:1px solid var(--line-2);color:var(--text)">닫기</button></div>
+    <div class="seg" id="psSeg"><button data-r="1">올해</button><button data-r="3">최근 3년</button><button data-r="5" class="on">최근 5년</button></div>
+    <div id="psBody"></div>
+  </div>
   <!-- 미인식 -->
   <section id="tab-miss">
     <div class="summary">최근 30일 기준</div>
@@ -1128,7 +1148,8 @@ function startApp(DEF){
     }
     return h;
   }
-  function bindRows(box){ box.querySelectorAll('.row').forEach(el => el.querySelector('.rowhead').onclick = () => el.classList.toggle('open')); }
+  function bindRows(box){
+    box.querySelectorAll('button[data-person]').forEach(b => b.onclick = e => { e.stopPropagation(); openPerson(b.dataset.person); }); box.querySelectorAll('.row').forEach(el => el.querySelector('.rowhead').onclick = () => el.classList.toggle('open')); }
 
   // 펼친 트랙 위쪽: 이 기간 분야·프로그램 비율, 근무일당 건수
   function personSummary(r){
@@ -1146,6 +1167,7 @@ function startApp(DEF){
       <div><b>분야</b> ${esc(fText)}</div>
       <div><b>프로그램</b> ${esc(pText)}</div>
       ${w !== null ? `<div><b>최근 7일</b> 근무 ${w}일, 신규 ${countBy(items, roster, periodStart('d7', Date.now()), Date.now() + DAY, '').find(x => x.name === r.name)?.n || 0}건</div>` : ''}
+      <button class="btn small" data-person="${esc(r.name)}" style="margin-top:8px;background:none;border:1px solid var(--line-2);color:var(--text)">5년 기록 보기</button>
     </div>`;
   }
 
@@ -1215,7 +1237,7 @@ function startApp(DEF){
     }).join('');
     $('#statsList').querySelectorAll('.track').forEach(el => {
       const toggle = () => { el.classList.toggle('open'); el.setAttribute('aria-expanded', el.classList.contains('open')); };
-      el.onclick = e => { if (!e.target.closest('a')) toggle(); };
+      el.onclick = e => { const pb = e.target.closest('button[data-person]'); if (pb){ e.stopPropagation(); openPerson(pb.dataset.person); return; } if (!e.target.closest('a')) toggle(); };
       el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggle(); } };
     });
 
@@ -1367,6 +1389,53 @@ function startApp(DEF){
   seg('#yearProgSeg', 'g', v => { yearProg = v; renderYear(); });
   seg('#yearSeg', 'y', v => { yearSel = +v; loadYear(); });
 
+  // 개인 기록: 올해·최근 3년·최근 5년의 편집 리포트를 연도·분야·프로그램별로
+  let psName = '', psRange = 5;
+  async function openPerson(name){
+    psName = name; $('#psTitle').textContent = `${name} · 편집 기록`;
+    $('#personSheet').hidden = false; document.body.style.overflow = 'hidden';
+    renderPerson();
+  }
+  function closePerson(){ $('#personSheet').hidden = true; document.body.style.overflow = ''; }
+  $('#psClose').onclick = closePerson;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#personSheet').hidden) closePerson(); });
+  seg('#psSeg', 'r', v => { psRange = +v; renderPerson(); });
+  async function renderPerson(){
+    const box = $('#psBody'), name = psName, range = psRange;
+    box.innerHTML = '<div class="empty">불러오는 중이에요.</div>';
+    const ys = []; for (let y = thisYear; y > thisYear - range && y >= 2022; y--) ys.push(y);
+    await Promise.all(ys.map(loadYearItems));
+    if (name !== psName || range !== psRange) return;
+    const mine = [];
+    ys.forEach(y => yearData[y].items.forEach(v => { if (v.editors.some(e => canon(e, roster) === name)) mine.push(v); }));
+    const n = mine.filter(v => !v.re).length, r = mine.length - n;
+    const months = new Set(mine.map(v => new Date(v.t + KST).toISOString().slice(0, 7))).size;
+    const d = ms => new Date(ms + KST).toISOString().slice(0, 10);
+    const cnt = f => { const m = {}; mine.forEach(v => [].concat(f(v)).forEach(k => { if (k) m[k] = (m[k] || 0) + 1; })); return m; };
+    const byY = {}; ys.forEach(y => byY[y] = { n: 0, r: 0 });
+    mine.forEach(v => { const y = new Date(v.t + KST).getUTCFullYear(); if (byY[y]) byY[y][v.re ? 'r' : 'n']++; });
+    const list = (title, m, order) => {
+      const ent = order ? order.map(k => [k, m[k] || 0]) : Object.entries(m).sort((a, b) => b[1] - a[1]);
+      const mx = Math.max(1, ...ent.map(e => e[1]));
+      return `<div class="card plist"><h3>${title}</h3>${ent.length ? ent.map(([k, v]) => `<div class="pline"><span>${esc(String(k))}</span><i style="width:${v / mx * 100}%"></i><span>${v.toLocaleString()}편</span></div>`).join('') : '<div class="hint">기록이 없어요.</div>'}</div>`;
+    };
+    const yearLines = `<div class="card plist"><h3>연도별</h3>${ys.slice().reverse().map(y => {
+      const t = byY[y].n + byY[y].r, mx = Math.max(1, ...ys.map(z => byY[z].n + byY[z].r));
+      return `<div class="pline"><span>${y}</span><i style="width:${t / mx * 100}%"></i><span>${t.toLocaleString()}편</span></div><div class="hint" style="margin:-4px 0 4px">신규 ${byY[y].n} · 재편집 ${byY[y].r}</div>`;
+    }).join('')}</div>`;
+    const since = Math.max(Date.UTC(thisYear - range + 1, 0, 1), Date.UTC(2022, 0, 1));
+    box.innerHTML = `
+      <div class="hint">${d(since - KST)} ~ ${d(Date.now())} · SBS 뉴스 홈페이지 "영상편집" 크레딧 기준${ys.includes(2022) || ys.includes(2023) || ys.includes(2024) ? ' · 2022~2024년은 모으는 중이면 일부만 보일 수 있어요' : ''}</div>
+      <div class="pstat">
+        <div class="card">편집 리포트<b>${mine.length.toLocaleString()}편</b><span class="hint" style="margin:0">신규 ${n.toLocaleString()} · 재편집 ${r.toLocaleString()}</span></div>
+        <div class="card">한 달 평균<b>${months ? (mine.length / months).toFixed(1) : '-'}편</b><span class="hint" style="margin:0">기록이 있는 ${months}개월 기준</span></div>
+      </div>
+      <div class="pgrid">
+        ${yearLines}
+        ${list('분야별', cnt(v => v.cate || '기타'))}
+        ${list('프로그램별', cnt(v => v.progs))}
+      </div>`;
+  }
   async function loadYearItems(y){
     if (yearData[y] && yearData[y].items) return yearData[y];
     const months = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
@@ -1535,7 +1604,7 @@ function startApp(DEF){
     pr.sort((a, b) => (k === 'name' ? a.name.localeCompare(b.name, 'ko') : (a[k] - b[k])) * dir || a.name.localeCompare(b.name, 'ko'));
     const cols = [['name', '이름'], ['n', '신규'], ['r', '재편집'], ['t', '합계'], ...(W ? [['w', '편집 근무일'], ['pd', '근무일당 신규']] : []), ['topPct', '주 분야'], ['p8', '8뉴스 비중']];
     const th = cols.map(([key, label]) => `<th data-k="${key}" ${k === key ? `aria-sort="${dir < 0 ? 'descending' : 'ascending'}"` : ''} tabindex="0">${label}${k === key ? (dir < 0 ? ' ▼' : ' ▲') : ''}</th>`).join('');
-    const rowsHTML = pr.map(x => `<tr><td>${esc(x.name)}${x.note ? `<span class="note">${esc(x.note)}</span>` : ''}</td><td>${x.n.toLocaleString()}</td><td>${x.r.toLocaleString()}</td><td>${x.t.toLocaleString()}</td>
+    const rowsHTML = pr.map(x => `<tr data-person="${esc(x.name)}" style="cursor:pointer"><td><u style="text-decoration-color:var(--line-2);text-underline-offset:3px">${esc(x.name)}</u>${x.note ? `<span class="note">${esc(x.note)}</span>` : ''}</td><td>${x.n.toLocaleString()}</td><td>${x.r.toLocaleString()}</td><td>${x.t.toLocaleString()}</td>
       ${W ? `<td>${x.w >= 0 ? x.w : '-'}</td><td>${x.pd >= 0 ? x.pd.toFixed(2) : '-'}</td>` : ''}
       <td>${x.top}${x.top !== '-' ? ` ${x.topPct}%` : ''}</td><td>${x.p8}%</td></tr>`).join('');
 
@@ -1589,6 +1658,7 @@ function startApp(DEF){
       const go = () => { const kk = t.dataset.k; yearSort = { k: kk, dir: yearSort.k === kk ? -yearSort.dir : (kk === 'name' ? 1 : -1) }; renderYear(); };
       t.onclick = go; t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } };
     });
+    box.querySelectorAll('tr[data-person]').forEach(t => t.onclick = () => openPerson(t.dataset.person));
     $('#yearCsv').onclick = () => {
       const lines = [cols.map(c => c[1]).concat(['비고'])].concat(pr.map(x => [x.name, x.n, x.r, x.t, ...(W ? [x.w >= 0 ? x.w : '', x.pd >= 0 ? x.pd.toFixed(2) : ''] : []), x.top + (x.top !== '-' ? ` ${x.topPct}%` : ''), x.p8 + '%', x.note]));
       const csv = '﻿' + lines.map(l => l.map(c => /[",\n]/.test(String(c)) ? '"' + String(c).replace(/"/g, '""') + '"' : c).join(',')).join('\r\n');
