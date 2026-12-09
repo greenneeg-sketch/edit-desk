@@ -378,6 +378,7 @@
       <button data-g="D리포트">D리포트</button>
       <button data-g="기타 영상">기타 영상</button>
     </div>
+    <div class="seg" id="yearBaseSeg" aria-label="집계 기준"><button data-b="hp">해마다 비교 (홈페이지만)</button><button data-b="all">유튜브 포함</button></div>
     <div id="yearBody"><div class="empty">불러오는 중이에요.</div></div>
   </section>
 
@@ -419,7 +420,8 @@
 
   <div id="personSheet" class="psheet" hidden role="dialog" aria-modal="true" aria-labelledby="psTitle">
     <div class="pshead"><h2 id="psTitle">개인 기록</h2><button class="btn small" id="psClose" aria-label="닫기" style="background:none;border:1px solid var(--line-2);color:var(--text)">닫기</button></div>
-    <div class="seg" id="psSeg"><button data-r="1">올해</button><button data-r="3">최근 3년</button><button data-r="5" class="on">최근 5년</button></div>
+    <div class="seg" id="psSeg"><button data-r="1">올해</button><button data-r="3">최근 3년</button><button data-r="all" class="on">2023년부터</button></div>
+    <div class="seg" id="psBaseSeg" aria-label="집계 기준"><button data-b="hp">해마다 비교 (홈페이지만)</button><button data-b="all">유튜브 포함</button></div>
     <div id="psBody"></div>
   </div>
   <!-- 미인식 -->
@@ -1177,7 +1179,7 @@ function startApp(DEF){
       <div><b>분야</b> ${esc(fText)}</div>
       <div><b>프로그램</b> ${esc(pText)}</div>
       ${w !== null ? `<div><b>최근 7일</b> 근무 ${w}일, 신규 ${countBy(items, roster, periodStart('d7', Date.now()), Date.now() + DAY, '').find(x => x.name === r.name)?.n || 0}건</div>` : ''}
-      <button class="btn small" data-person="${esc(r.name)}" style="margin-top:8px;background:none;border:1px solid var(--line-2);color:var(--text)">5년 기록 보기</button>
+      <button class="btn small" data-person="${esc(r.name)}" style="margin-top:8px;background:none;border:1px solid var(--line-2);color:var(--text)">개인 기록 보기</button>
     </div>`;
   }
 
@@ -1388,9 +1390,19 @@ function startApp(DEF){
     bindRows(box);
   }
   /* ---- 연간 리포트 ---- */
+  const MIN_YEAR = 2023;
+  // 집계 기준: hp = 홈페이지에 있는 리포트만(해마다 같은 기준), all = 유튜브 전용(10시·12시·기타 영상)까지
+  // 유튜브에만 있는 기사는 id가 Y로 시작. 10시·12시는 2026년 7월, 기타 영상은 8월부터라 예전 해와 비교가 안 맞음
+  const YT_ONLY = ['10시뉴스', '12시뉴스', '기타 영상'];
+  let statBase = (() => { try { return localStorage.getItem('es_statbase') || 'hp'; } catch (e){ return 'hp'; } })();
+  const baseOk = (v, prog) => statBase === 'all' || YT_ONLY.includes(prog) || String(v.id)[0] !== 'Y';
+  function setBase(b){
+    statBase = b; try { localStorage.setItem('es_statbase', b); } catch (e){}
+    ['#yearBaseSeg', '#psBaseSeg'].forEach(id => document.querySelectorAll(id + ' button').forEach(x => x.classList.toggle('on', x.dataset.b === b)));
+  }
   (function(){ const y = new Date(Date.now() + KST).getUTCFullYear();
-    // 모아 둔 해: 2022년부터 올해까지
-    const ys = []; for (let v = y; v >= 2022; v--) ys.push(v);
+    // 통계는 2023년부터 (2022년은 홈페이지 크레딧이 적어 비교가 안 맞음)
+    const ys = []; for (let v = y; v >= MIN_YEAR; v--) ys.push(v);
     $('#yearSeg').innerHTML = ys.map((v, i) => `<button data-y="${v}" class="${i ? '' : 'on'}">${v}년</button>`).join(''); })();
   // 연도별 데이터: { items, sched: [12개월 근무표 | null], schedState: 'idle'|'loading'|'done' }
   const yearData = {};
@@ -1398,9 +1410,12 @@ function startApp(DEF){
   let yearSel = thisYear, yearProg = '', yearSort = { k: 'n', dir: -1 };
   seg('#yearProgSeg', 'g', v => { yearProg = v; renderYear(); });
   seg('#yearSeg', 'y', v => { yearSel = +v; loadYear(); });
+  seg('#yearBaseSeg', 'b', v => { setBase(v); renderYear(); });
+  seg('#psBaseSeg', 'b', v => { setBase(v); renderPerson(); });
+  setBase(statBase);
 
   // 개인 기록: 올해·최근 3년·최근 5년의 편집 리포트를 연도·분야·프로그램별로
-  let psName = '', psRange = 5;
+  let psName = '', psRange = 'all';
   async function openPerson(name){
     psName = name; $('#psTitle').textContent = `${name} · 편집 기록`;
     $('#personSheet').hidden = false; document.body.style.overflow = 'hidden';
@@ -1409,15 +1424,15 @@ function startApp(DEF){
   function closePerson(){ $('#personSheet').hidden = true; document.body.style.overflow = ''; }
   $('#psClose').onclick = closePerson;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#personSheet').hidden) closePerson(); });
-  seg('#psSeg', 'r', v => { psRange = +v; renderPerson(); });
+  seg('#psSeg', 'r', v => { psRange = v === 'all' ? 'all' : +v; renderPerson(); });
   async function renderPerson(){
-    const box = $('#psBody'), name = psName, range = psRange;
+    const box = $('#psBody'), name = psName, range = psRange === 'all' ? thisYear - MIN_YEAR + 1 : psRange;
     box.innerHTML = '<div class="empty">불러오는 중이에요.</div>';
-    const ys = []; for (let y = thisYear; y > thisYear - range && y >= 2022; y--) ys.push(y);
+    const ys = []; for (let y = thisYear; y > thisYear - range && y >= MIN_YEAR; y--) ys.push(y);
     await Promise.all(ys.map(loadYearItems));
-    if (name !== psName || range !== psRange) return;
+    if (name !== psName || range !== (psRange === 'all' ? thisYear - MIN_YEAR + 1 : psRange)) return;
     const mine = [];
-    ys.forEach(y => yearData[y].items.forEach(v => { if (v.editors.some(e => canon(e, roster) === name)) mine.push(v); }));
+    ys.forEach(y => yearData[y].items.forEach(v => { if (baseOk(v, '') && v.editors.some(e => canon(e, roster) === name)) mine.push(v); }));
     const n = mine.filter(v => !v.re).length, r = mine.length - n;
     const months = new Set(mine.map(v => new Date(v.t + KST).toISOString().slice(0, 7))).size;
     const d = ms => new Date(ms + KST).toISOString().slice(0, 10);
@@ -1433,9 +1448,9 @@ function startApp(DEF){
       const t = byY[y].n + byY[y].r, mx = Math.max(1, ...ys.map(z => byY[z].n + byY[z].r));
       return `<div class="pline"><span>${y}</span><i style="width:${t / mx * 100}%"></i><span>${t.toLocaleString()}편</span></div><div class="hint" style="margin:-4px 0 4px">신규 ${byY[y].n} · 재편집 ${byY[y].r}</div>`;
     }).join('')}</div>`;
-    const since = Math.max(Date.UTC(thisYear - range + 1, 0, 1), Date.UTC(2022, 0, 1));
+    const since = Math.max(Date.UTC(thisYear - range + 1, 0, 1), Date.UTC(MIN_YEAR, 0, 1));
     box.innerHTML = `
-      <div class="hint">${d(since - KST)} ~ ${d(Date.now())} · SBS 뉴스 홈페이지·유튜브 "영상편집" 크레딧 기준 · 유튜브는 2026년 8월부터 전체, 그 전은 10시·12시 뉴스만 더해져요</div>
+      <div class="hint">${d(since - KST)} ~ ${d(Date.now())} · ${statBase === 'all' ? 'SBS 뉴스 홈페이지·유튜브 "영상편집" 크레딧 기준 · 10시·12시는 2026년 7월, 기타 영상은 8월부터라 해마다 비교는 안 맞아요' : 'SBS 뉴스 홈페이지 "영상편집" 크레딧 기준(해마다 같은 기준) · 10시·12시·기타 영상은 빠져요'}</div>
       <div class="pstat">
         <div class="card">편집 리포트<b>${mine.length.toLocaleString()}편</b><span class="hint" style="margin:0">신규 ${n.toLocaleString()} · 재편집 ${r.toLocaleString()}</span></div>
         <div class="card">한 달 평균<b>${months ? (mine.length / months).toFixed(1) : '-'}편</b><span class="hint" style="margin:0">기록이 있는 ${months}개월 기준</span></div>
@@ -1470,10 +1485,10 @@ function startApp(DEF){
   }
   async function loadYear(){
     $('#yearBody').innerHTML = '<div class="empty">불러오는 중이에요.</div>';
-    await Promise.all([loadYearItems(yearSel), loadYearItems(yearSel - 1)]);
+    await Promise.all([loadYearItems(yearSel), yearSel > MIN_YEAR ? loadYearItems(yearSel - 1) : null]);
     renderYear();
     // 근무표는 시간이 걸려서 숫자를 먼저 보여주고 이어서 채움
-    await Promise.all([loadYearSched(yearSel), loadYearSched(yearSel - 1)]);
+    await Promise.all([loadYearSched(yearSel), yearSel > MIN_YEAR ? loadYearSched(yearSel - 1) : null]);
     renderYear();
   }
 
@@ -1509,7 +1524,7 @@ function startApp(DEF){
     const D = yearData[yearSel];
     if (!D || !D.items){ box.innerHTML = '<div class="empty">불러오는 중이에요.</div>'; return; }
     const year = yearSel;
-    const byProg = list => list.filter(v => !yearProg || v.progs.includes(yearProg));
+    const byProg = list => list.filter(v => (!yearProg || v.progs.includes(yearProg)) && baseOk(v, yearProg));
     const all = byProg(D.items);
     const cred = all.filter(v => v.editors.length);
     const nNew = cred.filter(v => !v.re).length, nRe = cred.length - nNew;
@@ -1521,7 +1536,7 @@ function startApp(DEF){
     const W = workStats(year), schedLoading = D.schedState === 'loading';
 
     // 작년 같은 기간
-    const P = yearData[year - 1], Wp = workStats(year - 1);
+    const P = year > MIN_YEAR ? yearData[year - 1] : null, Wp = workStats(year - 1);
     const doyNow = year === thisYear ? kd(Date.now()).doy : 999;
     const pCred = P && P.items ? byProg(P.items).filter(v => v.editors.length && kd(v.t).doy < doyNow) : [];
     const pNew = pCred.filter(v => !v.re).length;
@@ -1624,7 +1639,7 @@ function startApp(DEF){
       <div class="card hero">
         <div class="hint" style="margin:0 0 6px">${year}년 ${yearProg || '전체 프로그램'} · ${fmtD(first)}~${fmtD(last)}</div>
         <div class="big">${cred.length.toLocaleString()}<small>건</small></div>
-        <p>영상편집팀이 편집한 리포트예요(홈페이지·유튜브 크레딧, 유튜브는 2026년 8월부터 전체·그 전은 10시·12시 뉴스만). 신규 <b>${nNew.toLocaleString()}</b>건, 재편집 <b>${nRe.toLocaleString()}</b>건(${Math.round(nRe / cred.length * 100)}%).
+        <p>영상편집팀이 편집한 리포트예요(${statBase === 'all' || YT_ONLY.includes(yearProg) ? '홈페이지·유튜브 크레딧. 10시·12시는 2026년 7월, 기타 영상은 8월부터 있어요' : '홈페이지 크레딧만, 해마다 같은 기준'}). 신규 <b>${nNew.toLocaleString()}</b>건, 재편집 <b>${nRe.toLocaleString()}</b>건(${Math.round(nRe / cred.length * 100)}%).
         하루 평균 ${(cred.length / spanDays).toFixed(1)}건, 가장 바빴던 달은 ${busiest[1] + 1}월(${busiest[0].toLocaleString()}건)이에요.</p>
         ${pNew ? `<p>신규 건수는 ${ytdLabel}(${pNew.toLocaleString()}건)보다 <b>${cmp(curNewYTD, pNew)}</b>.</p>` : ''}
         ${perDay !== null ? `<p>편집 근무 1일에 1인이 맡은 신규는 평균 <b>${perDay.toFixed(2)}건</b>이에요.${perDayPrev ? ` ${ytdLabel}(${perDayPrev.toFixed(2)}건)보다 <b>${cmp(perDay, perDayPrev)}</b>.` : ''} (근무표 ${W.monthsRead.length}개월 기준, 팀장·데스크·인제스트 제외)</p>` : schedLoading ? '<p>근무표 12개월을 읽는 중이에요. 근무일 기준 숫자가 곧 채워져요.</p>' : ''}
@@ -1663,7 +1678,7 @@ function startApp(DEF){
         <div class="twrap"><table class="ytable"><thead><tr>${th}</tr></thead><tbody>${rowsHTML}</tbody></table></div>
         <button class="btn small ghost" id="yearCsv" style="margin-top:12px">이 표를 엑셀 파일로 받기</button>
       </div>
-      <div class="hint" style="margin:0 4px 12px">크레딧이 없는 기사(앵커 단신·연예 등, ${missPct}%)와 10시·12시 뉴스는 빠져 있어요. 재편집은 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사예요(8뉴스·오뉴스는 제목이 같을 때만). 프로그램 편성이 해마다 달라 작년 비교는 참고용이에요.</div>`;
+      <div class="hint" style="margin:0 4px 12px">크레딧이 없는 기사(앵커 단신·연예 등, ${missPct}%)${statBase === 'all' || YT_ONLY.includes(yearProg) ? '는' : '와 유튜브에만 있는 10시·12시·기타 영상은'} 빠져 있어요. 재편집은 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사예요(8뉴스·오뉴스는 제목이 같을 때만). 프로그램 편성이 해마다 달라 작년 비교는 참고용이에요.</div>`;
     box.querySelectorAll('.ytable th').forEach(t => {
       const go = () => { const kk = t.dataset.k; yearSort = { k: kk, dir: yearSort.k === kk ? -yearSort.dir : (kk === 'name' ? 1 : -1) }; renderYear(); };
       t.onclick = go; t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } };
