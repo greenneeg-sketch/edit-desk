@@ -38,14 +38,16 @@ const bg = s => { const m = new Map(); for (let i = 0; i < s.length - 1; i++){ c
 const dice = (A, B) => { let x = 0, n = 0; for (const [k, v] of A){ x += Math.min(v, B.get(k) || 0); n += v; } for (const v of B.values()) n += v; return n ? 2 * x / n : 0; };
 const names = d => ((d.match(/영상\s*편집\s*[:：]\s*([^\n]*)/) || [, ''])[1].split(/\s*(?:디자인|그래픽|제작|구성|취재|촬영|CG|자막)\s*[:：]/)[0].match(/[가-힣]{2,4}/g) || []);
 const progOf = v => { const m = v.title.match(/\/\s*SBS\s*([^\/|#]+)$/) || v.title.match(/^\[([^\]]+)\]/); return m ? m[1].replace(/\s/g, '') : '(표시 없음)'; };
-const hpB = hp.map(a => ({ a, bg: bg(core(a.title)) }));
+const hpB = hp.map(a => ({ a, bg: bg(core(a.title)), bd: bg(String(a.body || '').replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 300)) }));
 const dbg = []; let matched = 0, ytOnly = 0, teamOnly = 0; const onlyBy = {}, allBy = {}, teamBy = {};
 const ytNames = new Set(), hpNames = new Set(hp.flatMap(a => a.editors));
 for (const v of vids){
   const ns = names(v.description || ''); if (!ns.length) continue;
   ns.forEach(n => ytNames.add(n));
   const t = Date.parse(v.publishedAt), B = bg(core(v.title));
-  const hit = hpB.find(h => Math.abs(h.a.t - t) < 36 * 3600e3 && dice(B, h.bg) >= 0.6);
+  const D = bg(String(v.description || '').replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 300));
+  const hit = hpB.find(h => Math.abs(h.a.t - t) < 36 * 3600e3 && dice(B, h.bg) >= 0.6)
+    || hpB.find(h => Math.abs(h.a.t - t) < 6 * 3600e3 && h.a.editors.some(e => ns.includes(e)) && (dice(B, h.bg) >= 0.3 || dice(D, h.bd) >= 0.35));
   const p = progOf(v); allBy[p] = (allBy[p] || 0) + 1;
   if (hit) matched++; else { ytOnly++; onlyBy[p] = (onlyBy[p] || 0) + 1; if (ns.some(n => hpNames.has(n))){ if (p === '8뉴스' && dbg.length < 12){ let best = null; for (const h of hpB){ const d = dice(B, h.bg); if (!best || d > best.d) best = { d, h }; } dbg.push(`${v.publishedAt.slice(5, 16)} ${v.title.slice(0, 34)} ‖ 가장 비슷한 홈페이지: ${best ? best.d.toFixed(2) + ' ' + best.h.a.title.slice(0, 30) + ' ' + new Date(best.h.a.t + 9 * 3600e3).toISOString().slice(5, 16) : '-'}`); } teamOnly++; teamBy[p] = (teamBy[p] || 0) + 1; } }
 }
