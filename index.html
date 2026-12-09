@@ -1975,7 +1975,7 @@ function startApp(DEF){
       return `<select data-ov="${esc(r.title)}" data-base="${r.base === null ? '' : r.base}" aria-label="점수 바꾸기" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px;font-weight:700${r.pts !== r.base ? ';border-color:var(--playhead)' : ''}">
       ${r.pts === null ? '<option value="" selected>미정</option>' : ''}${vals.map(v => `<option value="${v}" ${r.pts === v ? 'selected' : ''}>${v}점${r.pts !== r.base && v === r.base ? ' (규칙)' : ''}</option>`).join('')}</select>`; };
     const detail = p => {
-      const bh = (p.bl || []).length ? `<div class="group-title">데스크 추가 점수 · ${p.bl.length}건</div>` + p.bl.map(b => `<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px">
+      const bh = (p.bl || []).length ? `<div class="group-title">데스크 점수 · ${p.bl.length}건</div>` + p.bl.map(b => `<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px">
         <b style="min-width:44px">${b.pts > 0 ? '+' : ''}${b.pts}</b><span style="flex:1;min-width:0">${esc(b.why || '내용 없음')}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(b.date)}${b.title ? ' · ' + esc(b.title) : ''}${b.by ? ' · ' + esc(b.by) : ''}</span></span></div>`).join('') : '';
       return bh + detailList(p);
     };
@@ -2014,7 +2014,7 @@ function startApp(DEF){
         <div class="hint" style="margin:0 0 6px">${esc(monthsTxt)} 배정 기준 · 1인 평균 ${fmtP(avg)}점</div>
         <div class="big">${fmtP(tot)}<small>점</small></div>
         <p>배정 ${recs.length.toLocaleString()}건을 규칙대로 셌어요. ${unAll.length ? `<b>미분류 ${unAll.length}건</b>은 아래에서 점수를 정해 주세요(정하기 전엔 0점).` : '미분류는 없어요.'}
-        취소됐거나 편집기자가 없는 줄, 상태가 의뢰·배정(시작 전)인 줄은 뺐어요.${bonusAll.length ? ` 데스크 추가 점수 ${bonusAll.length}건(합 ${fmtP(bonusAll.reduce((a, b) => a + b.pts, 0))}점)이 더해져 있어요.` : ''}</p>
+        취소됐거나 편집기자가 없는 줄, 상태가 의뢰·배정(시작 전)인 줄은 뺐어요.${bonusAll.length ? ` 데스크 점수 ${bonusAll.length}건(합 ${fmtP(bonusAll.reduce((a, b) => a + b.pts, 0))}점)이 더해져 있어요.` : ''}</p>
         <div style="margin-top:8px">${kindHTML}</div>
       </div>
       <div class="card ysec" style="overflow-x:auto">
@@ -2024,10 +2024,10 @@ function startApp(DEF){
           <button class="btn small" id="scCsv">엑셀 파일로 받기</button>
         </div>
         <div class="hint" style="margin:0 0 6px">이름을 누르면 그 사람의 배정 목록이 열리고, 한 건씩 점수를 바꿀 수 있어요. 근무일은 근무표의 일근·오출·야근·이슈편집 날이고, 근무일당 점수는 근무일이 5일 이상일 때만 계산해요.</div>
-        <table class="ytable"><thead><tr>${th('name', '이름')}${th('pts', '점수')}${bonusAll.length ? th('bonus', '추가') : ''}${levels.map(v => th('L' + v, v + '점')).join('')}${th('n', '배정')}${anyWS ? th('w', '근무일') + th('pd', '근무일당') : ''}</tr></thead>
+        <table class="ytable"><thead><tr>${th('name', '이름')}${th('pts', '점수')}${levels.map(v => th('L' + v, v + '점')).join('')}${th('n', '배정')}${anyWS ? th('w', '근무일') + th('pd', '근무일당') : ''}${bonusAll.length ? th('bonus', '데스크') : ''}</tr></thead>
         <tbody>${shown.map(r => `<tr data-p="${esc(r.name)}" style="cursor:pointer"><td><b>${esc(r.name)}</b>${r.role ? `<span class="note">${esc(r.role)}</span>` : ''}${r.un ? `<span class="note">미분류 ${r.un}건</span>` : ''}</td>
-          <td><b>${fmtP(r.pts)}</b></td>${bonusAll.length ? `<td>${r.bonus ? (r.bonus > 0 ? '+' : '') + fmtP(r.bonus) : ''}</td>` : ''}${levels.map(v => `<td>${r.by[v] || 0}</td>`).join('')}<td>${r.n}</td>
-          ${anyWS ? `<td>${r.w >= 0 ? r.w : '<span class="note">근무표에 없음</span>'}</td><td>${r.pd >= 0 ? r.pd.toFixed(2) : '-'}</td>` : ''}</tr>
+          <td><b>${fmtP(r.pts)}</b></td>${levels.map(v => `<td>${r.by[v] || 0}</td>`).join('')}<td>${r.n}</td>
+          ${anyWS ? `<td>${r.w >= 0 ? r.w : '<span class="note">근무표에 없음</span>'}</td><td>${r.pd >= 0 ? r.pd.toFixed(2) : '-'}</td>` : ''}${bonusAll.length ? `<td>${r.bonus ? (r.bonus > 0 ? '+' : '') + fmtP(r.bonus) : ''}</td>` : ''}</tr>
           ${scOpen.has(r.name) ? `<tr><td colspan="${4 + levels.length + (anyWS ? 2 : 0) + (bonusAll.length ? 1 : 0)}" style="text-align:left;white-space:normal">${detail(r)}</td></tr>` : ''}`).join('')}</tbody></table>
       </div>
       ${gridHTML}
@@ -2054,8 +2054,8 @@ function startApp(DEF){
           ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: G.nd + 1 } }];
           XLSX.utils.book_append_sheet(wb, ws, `${G.mo}월 일별`);
         }
-        const head = ['이름', '역할', '점수', '추가 점수', ...levels.map(v => v + '점 건수'), '미분류', '배정 건수', '근무일', '근무일당 점수'];
-        const sum = XLSX.utils.aoa_to_sheet([head, ...shown.map(r => [r.name, r.role, r1(r.pts), r.bonus ? r1(r.bonus) : '', ...levels.map(v => r.by[v] || 0), r.un, r.n, r.w >= 0 ? r.w : '', r.pd >= 0 ? +r.pd.toFixed(2) : ''])]);
+        const head = ['이름', '역할', '점수', ...levels.map(v => v + '점 건수'), '미분류', '배정 건수', '근무일', '근무일당 점수', '데스크 점수'];
+        const sum = XLSX.utils.aoa_to_sheet([head, ...shown.map(r => [r.name, r.role, r1(r.pts), ...levels.map(v => r.by[v] || 0), r.un, r.n, r.w >= 0 ? r.w : '', r.pd >= 0 ? +r.pd.toFixed(2) : '', r.bonus ? r1(r.bonus) : ''])]);
         sum['!cols'] = head.map((_, i) => ({ wch: i === 1 ? 14 : 9 }));
         XLSX.utils.book_append_sheet(wb, sum, '개인별 합계');
         const names = new Set(shown.map(r => r.name));
@@ -2068,7 +2068,7 @@ function startApp(DEF){
         if (bl.length){
           const bs = XLSX.utils.aoa_to_sheet([['날짜', '이름', '추가점수', '내용'], ...bl.map(b => [b.date, b.name, b.pts, b.why])]);
           bs['!cols'] = [{ wch: 11 }, { wch: 9 }, { wch: 8 }, { wch: 60 }];
-          XLSX.utils.book_append_sheet(wb, bs, '추가 점수');
+          XLSX.utils.book_append_sheet(wb, bs, '데스크 점수');
         }
         XLSX.writeFile(wb, `편집 점수표 ${selM.join('_')}.xlsx`);
       } catch (err){ alert('엑셀을 만들지 못했어요: ' + err.message); }
