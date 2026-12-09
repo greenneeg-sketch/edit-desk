@@ -111,3 +111,8 @@ test('parseBonusRows: 추가 점수 양식 읽기', () => {
   assert.equal(b[2].date, '2026-12-11');
   assert.equal(L.parseBonusRows([['제목', '편집기자']], 2026), null);
 });
+
+test('eligibleShifts: 10시·12시 뉴스는 일근·11시 근무자', () => {
+  assert.deepEqual([...L.eligibleShifts('12시뉴스', Date.UTC(2027, 1, 1))], ['일근', '일근11']);
+  assert.deepEqual([...L.eligibleShifts('10시뉴스', Date.UTC(2027, 1, 1))], ['일근', '일근11']);
+});

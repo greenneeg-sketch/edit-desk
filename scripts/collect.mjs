@@ -1,6 +1,7 @@
 // SBS 뉴스 홈페이지에서 프로그램별 방송 아이템과 영상편집 크레딧을 모아 data/articles.json 에 저장
 // 사용: DAYS=2 node scripts/collect.mjs   (DAYS = 오늘부터 며칠 전까지 다시 읽을지)
 import fs from 'node:fs/promises';
+import { ytUploads, mergeYt } from './yt.mjs';
 
 const BASE = 'https://news.sbs.co.kr';
 const PROGRAMS = [
@@ -149,7 +150,7 @@ function markReEdits(list){
 }
 
 // 보관용으로 줄인 기사 (본문 제외)
-const compact = a => ({ id: a.id, t: a.t, title: a.title, cate: a.cate, progs: a.progs, editors: a.editors, ...(a.re ? { re: 1 } : {}) });
+const compact = a => ({ id: a.id, t: a.t, title: a.title, cate: a.cate, progs: a.progs, editors: a.editors, ...(a.re ? { re: 1 } : {}), ...(a.yt ? { yt: 1 } : {}), ...(a.ytid ? { ytid: a.ytid } : {}) });
 const monthOf = t => new Date(t + KST).toISOString().slice(0, 7);
 async function saveArchive(articles){
   const dir = new URL('../data/archive/', import.meta.url);
@@ -210,6 +211,15 @@ async function main(){
         progs, editors: a.editors, body: a.body, chk: now,
       };
     } catch (e){ console.warn('기사 실패', id, e.message); }
+  }
+
+  // 2-1) 유튜브 설명란 크레딧: 홈페이지에 없는 10시·12시 뉴스, 자막뉴스 등을 더함 (키가 있을 때만)
+  if (process.env.YT_KEY){
+    try {
+      const yts = await ytUploads(sinceMs - 12 * 3600e3);
+      const r = mergeYt(db, yts);
+      console.log(`유튜브 영상 ${yts.length} · 크레딧 있음 ${yts.filter(y => y.editors.length).length} · 홈페이지와 같은 것 ${r.matched} · 새로 더함 ${r.added}`);
+    } catch (e){ console.warn('유튜브 실패', e.message); }
   }
 
   // 3) 재편집 판별: 36시간 안에 다른 프로그램으로 먼저 나간 기사와 내용이 거의 같으면 재편집

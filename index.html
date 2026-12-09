@@ -286,10 +286,13 @@
     <div class="seg" id="progSeg">
       <button data-g="" class="on">전체</button>
       <button data-g="모닝와이드">모닝와이드</button>
+      <button data-g="10시뉴스">10시뉴스</button>
+      <button data-g="12시뉴스">12시뉴스</button>
       <button data-g="오뉴스">오뉴스</button>
       <button data-g="8뉴스">8뉴스</button>
       <button data-g="나이트라인">나이트라인</button>
       <button data-g="D리포트">D리포트</button>
+      <button data-g="기타 영상">기타 영상</button>
     </div>
     <div class="seg" id="fieldSeg">
       <button data-f="" class="on">전체 인원</button>
@@ -337,6 +340,8 @@
     <div class="seg" id="fitProgSeg">
       <button data-g="" class="on">근무자 전체</button>
       <button data-g="모닝와이드">모닝와이드</button>
+      <button data-g="10시뉴스">10시뉴스</button>
+      <button data-g="12시뉴스">12시뉴스</button>
       <button data-g="오뉴스">오뉴스</button>
       <button data-g="8뉴스">8뉴스</button>
       <button data-g="나이트라인">나이트라인</button>
@@ -364,10 +369,13 @@
     <div class="seg" id="yearProgSeg">
       <button data-g="" class="on">전체</button>
       <button data-g="모닝와이드">모닝와이드</button>
+      <button data-g="10시뉴스">10시뉴스</button>
+      <button data-g="12시뉴스">12시뉴스</button>
       <button data-g="오뉴스">오뉴스</button>
       <button data-g="8뉴스">8뉴스</button>
       <button data-g="나이트라인">나이트라인</button>
       <button data-g="D리포트">D리포트</button>
+      <button data-g="기타 영상">기타 영상</button>
     </div>
     <div id="yearBody"><div class="empty">불러오는 중이에요.</div></div>
   </section>
@@ -459,7 +467,7 @@
     <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">🔗 내 설정 담은 공유 링크</button>
     <div class="hint">기본 명단·근무표는 비밀번호만 넣으면 적용돼요. 여기서 명단을 고쳤다면 이 링크로 고친 내용을 다른 사람에게 넘길 수 있어요.</div>
     <div class="hint" id="dataInfo" style="margin-top:12px"></div>
-    <div class="hint">현황은 직전 3개월까지 보고, 그 이전 자료는 계속 모아 두어 연간 탭에서 봐요. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧에서 15분마다 자동으로 모읍니다. "다시 불러오기"는 이미 모은 최신 데이터를 다시 받아오는 버튼이에요. 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사(8뉴스·오뉴스는 제목이 같을 때만)는 <b>재편집</b>으로 따로 셉니다.</div>
+    <div class="hint">현황은 직전 3개월까지 보고, 그 이전 자료는 계속 모아 두어 연간 탭에서 봐요. 데이터는 SBS 뉴스 홈페이지의 모닝와이드·오뉴스·8뉴스·나이트라인 방송분과 D리포트 기사 크레딧, SBS 뉴스 유튜브 설명란의 "영상편집" 크레딧(10시·12시 뉴스, 자막뉴스 등)에서 15분마다 자동으로 모읍니다. 같은 영상은 하나로 셉니다. "다시 불러오기"는 이미 모은 최신 데이터를 다시 받아오는 버튼이에요. 36시간 안에 다른 프로그램으로 다시 나간 비슷한 기사(8뉴스·오뉴스는 제목이 같을 때만)는 <b>재편집</b>으로 따로 셉니다.</div>
     <div style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line)">
       <label for="admPw">팀장·데스크 메뉴</label>
       <div id="admLocked" style="display:flex;gap:8px">
@@ -807,6 +815,7 @@ function sheetIdFrom(url){ const m = String(url || '').match(/\/d\/([\w-]{20,})/
 function eligibleShifts(prog, now){
   const issue = now < ISSUE_END ? ['이슈'] : [];
   if (prog === '모닝와이드') return ['야근'];
+  if (prog === '10시뉴스' || prog === '12시뉴스') return ['일근', '일근11'];
   if (prog === '오뉴스') return ['일근', '일근11', ...issue];
   if (prog === '8뉴스') return ['일근', '일근11', '오출', '야근', ...issue];
   if (prog === '나이트라인') return ['야근'];
@@ -1425,7 +1434,7 @@ function startApp(DEF){
     }).join('')}</div>`;
     const since = Math.max(Date.UTC(thisYear - range + 1, 0, 1), Date.UTC(2022, 0, 1));
     box.innerHTML = `
-      <div class="hint">${d(since - KST)} ~ ${d(Date.now())} · SBS 뉴스 홈페이지 "영상편집" 크레딧 기준${ys.includes(2022) || ys.includes(2023) || ys.includes(2024) ? ' · 2022~2024년은 모으는 중이면 일부만 보일 수 있어요' : ''}</div>
+      <div class="hint">${d(since - KST)} ~ ${d(Date.now())} · SBS 뉴스 홈페이지·유튜브 "영상편집" 크레딧 기준 · 유튜브는 2026년 8월부터 전체, 그 전은 10시·12시 뉴스만 더해져요</div>
       <div class="pstat">
         <div class="card">편집 리포트<b>${mine.length.toLocaleString()}편</b><span class="hint" style="margin:0">신규 ${n.toLocaleString()} · 재편집 ${r.toLocaleString()}</span></div>
         <div class="card">한 달 평균<b>${months ? (mine.length / months).toFixed(1) : '-'}편</b><span class="hint" style="margin:0">기록이 있는 ${months}개월 기준</span></div>
@@ -1614,7 +1623,7 @@ function startApp(DEF){
       <div class="card hero">
         <div class="hint" style="margin:0 0 6px">${year}년 ${yearProg || '전체 프로그램'} · ${fmtD(first)}~${fmtD(last)}</div>
         <div class="big">${cred.length.toLocaleString()}<small>건</small></div>
-        <p>영상편집팀이 편집한 리포트예요. 신규 <b>${nNew.toLocaleString()}</b>건, 재편집 <b>${nRe.toLocaleString()}</b>건(${Math.round(nRe / cred.length * 100)}%).
+        <p>영상편집팀이 편집한 리포트예요(홈페이지·유튜브 크레딧, 유튜브는 2026년 8월부터 전체·그 전은 10시·12시 뉴스만). 신규 <b>${nNew.toLocaleString()}</b>건, 재편집 <b>${nRe.toLocaleString()}</b>건(${Math.round(nRe / cred.length * 100)}%).
         하루 평균 ${(cred.length / spanDays).toFixed(1)}건, 가장 바빴던 달은 ${busiest[1] + 1}월(${busiest[0].toLocaleString()}건)이에요.</p>
         ${pNew ? `<p>신규 건수는 ${ytdLabel}(${pNew.toLocaleString()}건)보다 <b>${cmp(curNewYTD, pNew)}</b>.</p>` : ''}
         ${perDay !== null ? `<p>편집 근무 1일에 1인이 맡은 신규는 평균 <b>${perDay.toFixed(2)}건</b>이에요.${perDayPrev ? ` ${ytdLabel}(${perDayPrev.toFixed(2)}건)보다 <b>${cmp(perDay, perDayPrev)}</b>.` : ''} (근무표 ${W.monthsRead.length}개월 기준, 팀장·데스크·인제스트 제외)</p>` : schedLoading ? '<p>근무표 12개월을 읽는 중이에요. 근무일 기준 숫자가 곧 채워져요.</p>' : ''}
