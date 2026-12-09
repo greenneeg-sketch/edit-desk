@@ -1991,10 +1991,12 @@ function startApp(DEF){
       let noDay = 0;
       const rowsG = shown.map(r => { const cells = Array(nd).fill(0), has = Array(nd).fill(false);
         r.list.forEach(x => { if (x.month !== m) return; if (!x.d){ noDay++; return; } if (x.pts !== null){ cells[x.d - 1] += x.pts; has[x.d - 1] = true; } });
-        (r.bl || []).forEach(b => { if (b.date.slice(0, 7) !== m) return; const d = +b.date.slice(8); cells[d - 1] += b.pts; has[d - 1] = true; });
-        return { name: r.name, cells: cells.map((v, i) => has[i] ? Math.round(v * 10) / 10 : null), tot: Math.round(cells.reduce((a, b) => a + b, 0) * 10) / 10 }; });
+        const desk = (r.bl || []).filter(b => b.date.slice(0, 7) === m).reduce((a, b) => a + b.pts, 0);
+        const rawTot = r.list.filter(x => x.month === m && x.pts !== null).reduce((a, x) => a + x.pts, 0) + desk;
+        return { name: r.name, cells: cells.map((v, i) => has[i] ? Math.round(v * 10) / 10 : null), desk: Math.round(desk * 10) / 10, tot: Math.round(rawTot * 10) / 10 }; });
+      const hasDesk = rowsG.some(r => r.desk);
       const dow = i => new Date(Date.UTC(y, mo - 1, i + 1)).getUTCDay();
-      return { y, mo, nd, rowsG, noDay, dow };
+      return { y, mo, nd, rowsG, noDay, dow, hasDesk };
     };
     const selM = [...scSel].sort();
     let gridHTML = '';
@@ -2003,10 +2005,10 @@ function startApp(DEF){
       const dayTot = Array.from({ length: G.nd }, (_, i) => Math.round(G.rowsG.reduce((a, r) => a + (r.cells[i] || 0), 0) * 10) / 10);
       const wk = i => G.dow(i) === 0 ? 'color:#FF8A80' : G.dow(i) === 6 ? 'color:#7FB2FF' : '';
       gridHTML = `<div class="card ysec"><h2>${G.mo}월 일별 점수</h2>
-        <div class="hint">칸은 그날 맡은 배정의 점수 합이에요. 빈칸은 그날 배정이 없는 날이에요.${G.noDay ? ` 날짜를 알 수 없는 ${G.noDay}건은 총계에만 들어가요(엑셀을 다시 넣으면 날짜가 잡혀요).` : ''}</div>
-        <div class="dgrid-wrap"><table class="dgrid"><thead><tr><th>이름</th>${Array.from({ length: G.nd }, (_, i) => `<th style="${wk(i)}">${i + 1}</th>`).join('')}<th>총계</th></tr></thead>
-        <tbody>${G.rowsG.map(r => `<tr><td>${esc(r.name)}</td>${r.cells.map(v => `<td>${v === null ? '' : fmtP(v)}</td>`).join('')}<td><b>${fmtP(r.tot)}</b></td></tr>`).join('')}
-        <tr class="sum"><td>합계</td>${dayTot.map(v => `<td>${v ? fmtP(v) : ''}</td>`).join('')}<td><b>${fmtP(dayTot.reduce((a, b) => a + b, 0))}</b></td></tr></tbody></table></div></div>`;
+        <div class="hint">칸은 그날 맡은 배정의 점수 합이에요. 빈칸은 그날 배정이 없는 날이에요. 데스크가 준 점수는 "데스크" 칸에 따로 모아 총계에 더해요.${G.noDay ? ` 날짜를 알 수 없는 ${G.noDay}건은 총계에만 들어가요(엑셀을 다시 넣으면 날짜가 잡혀요).` : ''}</div>
+        <div class="dgrid-wrap"><table class="dgrid"><thead><tr><th>이름</th>${Array.from({ length: G.nd }, (_, i) => `<th style="${wk(i)}">${i + 1}</th>`).join('')}${G.hasDesk ? '<th>데스크</th>' : ''}<th>총계</th></tr></thead>
+        <tbody>${G.rowsG.map(r => `<tr><td>${esc(r.name)}</td>${r.cells.map(v => `<td>${v === null ? '' : fmtP(v)}</td>`).join('')}${G.hasDesk ? `<td>${r.desk ? (r.desk > 0 ? '+' : '') + fmtP(r.desk) : ''}</td>` : ''}<td><b>${fmtP(r.tot)}</b></td></tr>`).join('')}
+        <tr class="sum"><td>합계</td>${dayTot.map(v => `<td>${v ? fmtP(v) : ''}</td>`).join('')}${G.hasDesk ? `<td>${fmtP(G.rowsG.reduce((a, r) => a + r.desk, 0))}</td>` : ''}<td><b>${fmtP(G.rowsG.reduce((a, r) => a + r.tot, 0))}</b></td></tr></tbody></table></div></div>`;
     } else if (selM.length > 1) gridHTML = `<div class="card ysec"><h2>일별 점수</h2><div class="hint">위에서 달 하나를 고르면 날짜별 표가 나와요. 엑셀 파일에는 고른 달마다 일별 표가 한 장씩 들어가요.</div></div>`;
 
     box.innerHTML = `
@@ -2046,12 +2048,12 @@ function startApp(DEF){
         const r1 = v => Math.round(v * 10) / 10;
         for (const m of selM){
           const G = dayGrid(m);
-          const aoa = [[`${G.y}년 ${G.mo}월 편집 점수 (일별)`], ['이름', ...Array.from({ length: G.nd }, (_, i) => i + 1), '총계'],
-            ...G.rowsG.map(r => [r.name, ...r.cells.map(v => v === null ? '' : v), r.tot]),
-            ['합계', ...Array.from({ length: G.nd }, (_, i) => r1(G.rowsG.reduce((a, r) => a + (r.cells[i] || 0), 0)) || ''), r1(G.rowsG.reduce((a, r) => a + r.tot, 0))]];
+          const aoa = [[`${G.y}년 ${G.mo}월 편집 점수 (일별)`], ['이름', ...Array.from({ length: G.nd }, (_, i) => i + 1), '데스크', '총계'],
+            ...G.rowsG.map(r => [r.name, ...r.cells.map(v => v === null ? '' : v), r.desk || '', r.tot]),
+            ['합계', ...Array.from({ length: G.nd }, (_, i) => r1(G.rowsG.reduce((a, r) => a + (r.cells[i] || 0), 0)) || ''), r1(G.rowsG.reduce((a, r) => a + r.desk, 0)) || '', r1(G.rowsG.reduce((a, r) => a + r.tot, 0))]];
           const ws = XLSX.utils.aoa_to_sheet(aoa);
-          ws['!cols'] = [{ wch: 9 }, ...Array.from({ length: G.nd }, () => ({ wch: 4.5 })), { wch: 7 }];
-          ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: G.nd + 1 } }];
+          ws['!cols'] = [{ wch: 9 }, ...Array.from({ length: G.nd }, () => ({ wch: 4.5 })), { wch: 7 }, { wch: 7 }];
+          ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: G.nd + 2 } }];
           XLSX.utils.book_append_sheet(wb, ws, `${G.mo}월 일별`);
         }
         const head = ['이름', '역할', '점수', ...levels.map(v => v + '점 건수'), '미분류', '배정 건수', '근무일', '근무일당 점수', '데스크 점수'];
