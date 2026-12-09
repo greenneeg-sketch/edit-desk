@@ -361,7 +361,7 @@
   <section id="tab-score">
     <div class="card" style="padding:14px">
       <h2 style="font-size:16px;font-weight:800;margin:0 0 4px">배정 엑셀 넣기</h2>
-      <div class="hint" style="margin:0 0 10px">편집 배정 엑셀(하루 한 장씩 받은 .xlsx 여러 개, 또는 묶은 .zip)을 넣으면 달별로 저장해요. 파일은 이 기기 브라우저 안에서만 읽고 저장하며 어디에도 올리지 않아요.</div>
+      <div class="hint" style="margin:0 0 10px">편집 배정 엑셀(하루 한 장씩 받은 .xlsx 여러 개, 또는 묶은 .zip)을 넣으면 달별로 저장해요. 데스크 추가 점수 양식도 여기에 같이 넣으면 적힌 날짜의 달에 더해져요. 파일은 이 기기 브라우저 안에서만 읽고 저장하며 어디에도 올리지 않아요.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <input type="month" id="scMonth" style="width:auto;min-height:44px" aria-label="몇 월 자료인지">
         <label class="btn" for="scFile" style="margin:0;display:inline-flex;align-items:center">파일 고르기</label>
@@ -1706,14 +1706,18 @@ function startApp(DEF){
           sheets.push([e.name, await e.async('arraybuffer')]);
       } else sheets.push([f.name, await f.arrayBuffer()]);
     }
-    const rows = []; let bad = 0;
+    const rows = [], bonus = []; let bad = 0, bonusFiles = 0;
+    const year = +($('#scMonth').value || lastMonth()).slice(0, 4);
     for (const [fname, buf] of sheets){
       const wb = XLSX.read(buf, { type: 'array' });
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const got = parseAssignRows(XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }));
-      if (got) rows.push(...got.map(r => ({ ...r, f: fname }))); else bad++;
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+      const got = parseAssignRows(aoa);
+      if (got){ rows.push(...got.map(r => ({ ...r, f: fname }))); continue; }
+      const bn = parseBonusRows(aoa, year);
+      if (bn){ bonus.push(...bn); bonusFiles++; } else bad++;
     }
-    return { rows, files: sheets.length, bad };
+    return { rows, bonus, bonusFiles, files: sheets.length - bonusFiles, bad };
   }
   $('#scFile').onchange = async e => {
     const files = [...e.target.files]; e.target.value = '';
@@ -1724,17 +1728,30 @@ function startApp(DEF){
     if (!month){ $('#scMsg').textContent = '몇 월 자료인지 먼저 골라 주세요.'; return; }
     $('#scMsg').textContent = '파일을 읽는 중이에요.';
     try {
-      const { rows, files: n, bad } = await readFiles(files);
-      if (!rows.length){ $('#scMsg').textContent = '편집기자·제목 열이 있는 배정 엑셀을 찾지 못했어요.'; return; }
+      const { rows, bonus, bonusFiles, files: n, bad } = await readFiles(files);
+      let bonusMsg = '';
+      if (bonusFiles){
+        // 추가 점수는 적힌 날짜의 달로 나눠, 그 달의 추가 점수를 새 파일 내용으로 바꿈
+        const byM = {}; bonus.forEach(b => (byM[b.date.slice(0, 7)] = byM[b.date.slice(0, 7)] || []).push(b));
+        for (const [m, list] of Object.entries(byM)){
+          const rec = (await IDB.get(m)) || { month: m, rows: [], files: 0, saved: Date.now() };
+          rec.bonus = list; await IDB.put(m, rec); scData[m] = rec;
+        }
+        const ms = Object.keys(byM).sort();
+        bonusMsg = ms.length ? `추가 점수 ${bonus.length}건 저장(${ms.map(m => +m.slice(5) + '월').join('·')}). ` : '추가 점수 양식에 적힌 줄이 없어요. ';
+        if (!rows.length){ $('#scMsg').textContent = bonusMsg + (bad ? `읽지 못한 파일 ${bad}개는 건너뛰었어요.` : ''); if (ms.length) scSel = new Set(ms); await renderScore(true); return; }
+      }
+      if (!rows.length){ $('#scMsg').textContent = '편집기자·제목 열이 있는 배정 엑셀이나 추가 점수 양식을 찾지 못했어요.'; return; }
       // 같은 줄이 두 번 들어간 것(같은 날을 두 번 받은 경우)은 하나로
       const seen = new Set(), uniq = [];
       for (const r of rows){ const k = [r.ed, r.title, r.prog, r.req, r.start].join('|'); if (!seen.has(k)){ seen.add(k); uniq.push(r); } }
       const prev = await IDB.get(month);
       if (prev && !confirm(`${month.replace('-', '년 ')}월 자료가 이미 있어요. 새 파일로 바꿀까요?`)){ $('#scMsg').textContent = '그대로 뒀어요.'; return; }
       const fd = guessFileDays(uniq, month); uniq.forEach(r => { if (fd[r.f] !== undefined) r.d = fd[r.f]; });
-      await IDB.put(month, { month, rows: uniq, files: n, saved: Date.now() });
-      scData[month] = { month, rows: uniq, files: n };
-      $('#scMsg').textContent = `${month.replace('-', '년 ')}월: 파일 ${n}개, ${uniq.length.toLocaleString()}줄 저장했어요.` + (rows.length - uniq.length ? ` 겹친 ${rows.length - uniq.length}줄은 하나로 셌어요.` : '') + (bad ? ` 배정표가 아닌 파일 ${bad}개는 건너뛰었어요.` : '');
+      const keepBonus = (await IDB.get(month) || {}).bonus || [];
+      await IDB.put(month, { month, rows: uniq, files: n, saved: Date.now(), bonus: keepBonus });
+      scData[month] = { month, rows: uniq, files: n, bonus: keepBonus };
+      $('#scMsg').textContent = bonusMsg + `${month.replace('-', '년 ')}월: 파일 ${n}개, ${uniq.length.toLocaleString()}줄 저장했어요.` + (rows.length - uniq.length ? ` 겹친 ${rows.length - uniq.length}줄은 하나로 셌어요.` : '') + (bad ? ` 배정표가 아닌 파일 ${bad}개는 건너뛰었어요.` : '');
       scSel = new Set([month]);
       await renderScore(true);
     } catch (err){ $('#scMsg').textContent = '읽지 못했어요: ' + err.message; }
@@ -1834,6 +1851,14 @@ function startApp(DEF){
       if (r.pts === null) p.un++; else { p.pts += r.pts; p.by[r.pts] = (p.by[r.pts] || 0) + 1; }
       per.set(name, p);
     }
+    // 데스크 추가 점수(정성 평가): 점수에 더하고 따로도 보여 줌
+    const bonusAll = [];
+    for (const m of [...scSel].sort()) for (const b of (scData[m] && scData[m].bonus) || []){
+      const name = canon(b.name, roster) || b.name;
+      const p = per.get(name) || { name, pts: 0, n: 0, un: 0, by: {}, list: [] };
+      p.bonus = (p.bonus || 0) + b.pts; (p.bl = p.bl || []).push(b); p.pts += b.pts;
+      per.set(name, p); bonusAll.push({ ...b, name });
+    }
     // 근무일 (근무표에서, 고른 달만)
     const wsByYear = {};
     [...new Set([...scSel].map(m => +m.slice(0, 4)))].forEach(y => wsByYear[y] = workStats(y));
@@ -1846,7 +1871,7 @@ function startApp(DEF){
       if (schedSeen) return [...rs].join('·');
       return (roster.info && roster.info[name] && roster.info[name].role) || '';
     };
-    const rows = [...per.values()].map(p => {
+    const rows = [...per.values()].map(p => { p.bonus = p.bonus || 0;
       let w = 0, wKnown = false;
       [...scSel].forEach(m => { const W = wsByYear[+m.slice(0, 4)]; if (!W || !W.monthsRead.includes(+m.slice(5) - 1)) return;
         const pres = W.present[p.name]; if (pres && pres.has(+m.slice(5) - 1)){ wKnown = true; w += (W.personM[p.name] || [])[+m.slice(5) - 1] || 0; } });
@@ -1869,6 +1894,11 @@ function startApp(DEF){
       return `<select data-ov="${esc(r.title)}" data-base="${r.base === null ? '' : r.base}" aria-label="점수 바꾸기" style="width:auto;min-height:36px;padding:4px 8px;font-size:14px;font-weight:700${r.pts !== r.base ? ';border-color:var(--playhead)' : ''}">
       ${r.pts === null ? '<option value="" selected>미정</option>' : ''}${vals.map(v => `<option value="${v}" ${r.pts === v ? 'selected' : ''}>${v}점${r.pts !== r.base && v === r.base ? ' (규칙)' : ''}</option>`).join('')}</select>`; };
     const detail = p => {
+      const bh = (p.bl || []).length ? `<div class="group-title">데스크 추가 점수 · ${p.bl.length}건</div>` + p.bl.map(b => `<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px">
+        <b style="min-width:44px">${b.pts > 0 ? '+' : ''}${b.pts}</b><span style="flex:1;min-width:0">${esc(b.why || '이유 없음')}<span class="note" style="display:block;font-size:12px;color:var(--sub)">${esc(b.date)}${b.title ? ' · ' + esc(b.title) : ''}${b.by ? ' · ' + esc(b.by) : ''}</span></span></div>`).join('') : '';
+      return bh + detailList(p);
+    };
+    const detailList = p => {
       const g = {}; p.list.forEach(r => { const key = r.kind + (r.pts === null ? '' : ` ${r.pts}점`); (g[key] = g[key] || []).push(r); });
       return Object.entries(g).sort((a, b) => b[1].length - a[1].length).map(([key, list]) => `<div class="group-title">${esc(key)} · ${list.length}건</div>` +
         list.slice(0, 200).map(r => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">
@@ -1880,6 +1910,7 @@ function startApp(DEF){
       let noDay = 0;
       const rowsG = shown.map(r => { const cells = Array(nd).fill(0), has = Array(nd).fill(false);
         r.list.forEach(x => { if (x.month !== m) return; if (!x.d){ noDay++; return; } if (x.pts !== null){ cells[x.d - 1] += x.pts; has[x.d - 1] = true; } });
+        (r.bl || []).forEach(b => { if (b.date.slice(0, 7) !== m) return; const d = +b.date.slice(8); cells[d - 1] += b.pts; has[d - 1] = true; });
         return { name: r.name, cells: cells.map((v, i) => has[i] ? Math.round(v * 10) / 10 : null), tot: Math.round(cells.reduce((a, b) => a + b, 0) * 10) / 10 }; });
       const dow = i => new Date(Date.UTC(y, mo - 1, i + 1)).getUTCDay();
       return { y, mo, nd, rowsG, noDay, dow };
@@ -1902,7 +1933,7 @@ function startApp(DEF){
         <div class="hint" style="margin:0 0 6px">${esc(monthsTxt)} 배정 기준 · 1인 평균 ${fmtP(avg)}점</div>
         <div class="big">${fmtP(tot)}<small>점</small></div>
         <p>배정 ${recs.length.toLocaleString()}건을 규칙대로 셌어요. ${unAll.length ? `<b>미분류 ${unAll.length}건</b>은 아래에서 점수를 정해 주세요(정하기 전엔 0점).` : '미분류는 없어요.'}
-        취소됐거나 편집기자가 없는 줄, 상태가 의뢰·배정(시작 전)인 줄은 뺐어요.</p>
+        취소됐거나 편집기자가 없는 줄, 상태가 의뢰·배정(시작 전)인 줄은 뺐어요.${bonusAll.length ? ` 데스크 추가 점수 ${bonusAll.length}건(합 ${fmtP(bonusAll.reduce((a, b) => a + b.pts, 0))}점)이 더해져 있어요.` : ''}</p>
         <div style="margin-top:8px">${kindHTML}</div>
       </div>
       <div class="card ysec" style="overflow-x:auto">
@@ -1912,11 +1943,11 @@ function startApp(DEF){
           <button class="btn small" id="scCsv">엑셀 파일로 받기</button>
         </div>
         <div class="hint" style="margin:0 0 6px">이름을 누르면 그 사람의 배정 목록이 열리고, 한 건씩 점수를 바꿀 수 있어요. 근무일은 근무표의 일근·오출·야근·이슈편집 날이고, 근무일당 점수는 근무일이 5일 이상일 때만 계산해요.</div>
-        <table class="ytable"><thead><tr>${th('name', '이름')}${th('pts', '점수')}${levels.map(v => th('L' + v, v + '점')).join('')}${th('n', '배정')}${anyWS ? th('w', '근무일') + th('pd', '근무일당') : ''}</tr></thead>
+        <table class="ytable"><thead><tr>${th('name', '이름')}${th('pts', '점수')}${bonusAll.length ? th('bonus', '추가') : ''}${levels.map(v => th('L' + v, v + '점')).join('')}${th('n', '배정')}${anyWS ? th('w', '근무일') + th('pd', '근무일당') : ''}</tr></thead>
         <tbody>${shown.map(r => `<tr data-p="${esc(r.name)}" style="cursor:pointer"><td><b>${esc(r.name)}</b>${r.role ? `<span class="note">${esc(r.role)}</span>` : ''}${r.un ? `<span class="note">미분류 ${r.un}건</span>` : ''}</td>
-          <td><b>${fmtP(r.pts)}</b></td>${levels.map(v => `<td>${r.by[v] || 0}</td>`).join('')}<td>${r.n}</td>
+          <td><b>${fmtP(r.pts)}</b></td>${bonusAll.length ? `<td>${r.bonus ? (r.bonus > 0 ? '+' : '') + fmtP(r.bonus) : ''}</td>` : ''}${levels.map(v => `<td>${r.by[v] || 0}</td>`).join('')}<td>${r.n}</td>
           ${anyWS ? `<td>${r.w >= 0 ? r.w : '<span class="note">근무표에 없음</span>'}</td><td>${r.pd >= 0 ? r.pd.toFixed(2) : '-'}</td>` : ''}</tr>
-          ${scOpen.has(r.name) ? `<tr><td colspan="${4 + levels.length + (anyWS ? 2 : 0)}" style="text-align:left;white-space:normal">${detail(r)}</td></tr>` : ''}`).join('')}</tbody></table>
+          ${scOpen.has(r.name) ? `<tr><td colspan="${4 + levels.length + (anyWS ? 2 : 0) + (bonusAll.length ? 1 : 0)}" style="text-align:left;white-space:normal">${detail(r)}</td></tr>` : ''}`).join('')}</tbody></table>
       </div>
       ${gridHTML}
       ${unAll.length ? `<div class="card ysec"><h2>미분류 ${unAll.length}건</h2><div class="hint">규칙에 안 걸린 제목이에요. 점수를 고르면 같은 제목은 모두 그 점수가 돼요. 자주 나오는 말이면 아래 "점수 규칙 고치기"에 넣는 게 편해요.</div>
@@ -1942,8 +1973,8 @@ function startApp(DEF){
           ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: G.nd + 1 } }];
           XLSX.utils.book_append_sheet(wb, ws, `${G.mo}월 일별`);
         }
-        const head = ['이름', '역할', '점수', ...levels.map(v => v + '점 건수'), '미분류', '배정 건수', '근무일', '근무일당 점수'];
-        const sum = XLSX.utils.aoa_to_sheet([head, ...shown.map(r => [r.name, r.role, r1(r.pts), ...levels.map(v => r.by[v] || 0), r.un, r.n, r.w >= 0 ? r.w : '', r.pd >= 0 ? +r.pd.toFixed(2) : ''])]);
+        const head = ['이름', '역할', '점수', '추가 점수', ...levels.map(v => v + '점 건수'), '미분류', '배정 건수', '근무일', '근무일당 점수'];
+        const sum = XLSX.utils.aoa_to_sheet([head, ...shown.map(r => [r.name, r.role, r1(r.pts), r.bonus ? r1(r.bonus) : '', ...levels.map(v => r.by[v] || 0), r.un, r.n, r.w >= 0 ? r.w : '', r.pd >= 0 ? +r.pd.toFixed(2) : ''])]);
         sum['!cols'] = head.map((_, i) => ({ wch: i === 1 ? 14 : 9 }));
         XLSX.utils.book_append_sheet(wb, sum, '개인별 합계');
         const names = new Set(shown.map(r => r.name));
@@ -1952,6 +1983,12 @@ function startApp(DEF){
           ...list.map(r => [+r.month.slice(5), r.d || '', canon(r.ed, roster) || r.ed, r.title, r.prog, r.kind, r.pts === null ? '' : r.pts, r.src || ''])]);
         det['!cols'] = [{ wch: 4 }, { wch: 4 }, { wch: 9 }, { wch: 60 }, { wch: 14 }, { wch: 16 }, { wch: 6 }, { wch: 50 }];
         XLSX.utils.book_append_sheet(wb, det, '배정 목록');
+        const bl = bonusAll.filter(b => names.has(b.name)).sort((a, b) => a.date.localeCompare(b.date));
+        if (bl.length){
+          const bs = XLSX.utils.aoa_to_sheet([['날짜', '이름', '추가점수', '이유', '관련 기사', '적은 사람'], ...bl.map(b => [b.date, b.name, b.pts, b.why, b.title, b.by])]);
+          bs['!cols'] = [{ wch: 11 }, { wch: 9 }, { wch: 8 }, { wch: 24 }, { wch: 44 }, { wch: 10 }];
+          XLSX.utils.book_append_sheet(wb, bs, '추가 점수');
+        }
         XLSX.writeFile(wb, `편집 점수표 ${selM.join('_')}.xlsx`);
       } catch (err){ alert('엑셀을 만들지 못했어요: ' + err.message); }
       btn.disabled = false; btn.textContent = '엑셀 파일로 받기';
@@ -2053,6 +2090,30 @@ function guessFileDays(rows, month){
     for (const f of Object.keys(day)) if (num(f) !== null){ const d = off + sign * num(f); if (d >= 1 && d <= 31) day[f] = d; }
   }
   return day;
+}
+// 데스크 추가 점수 양식 → [{date, name, pts, why, title, by}]. 머리줄(이름·추가점수)이 없으면 null
+function parseBonusRows(rows, year){
+  const hi = rows.findIndex(r => r && r.some(c => String(c).replace(/\s/g, '') === '이름') && r.some(c => String(c).replace(/\s/g, '') === '추가점수'));
+  if (hi < 0) return null;
+  const h = rows[hi].map(c => String(c || '').replace(/\s/g, ''));
+  const col = re => h.findIndex(x => re.test(x));
+  const C = { date: col(/^날짜/), name: col(/^이름/), pts: col(/^추가점수/), why: col(/^이유/), title: col(/^관련기사/), by: col(/^적은사람/) };
+  const g = (r, k) => C[k] >= 0 && r[C[k]] != null ? String(r[C[k]]).trim() : '';
+  const toDate = t => {
+    let m = t.match(/^(20\d\d)\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+    if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    m = t.match(/^(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+    if (m) return `${year}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+    return '';
+  };
+  const out = [];
+  for (const r of rows.slice(hi + 1)){
+    if (!r) continue;
+    const date = toDate(g(r, 'date')), name = g(r, 'name').replace(/\s+/g, ''), pts = parseFloat(g(r, 'pts'));
+    if (!date || !name || !isFinite(pts)) continue;
+    out.push({ date, name, pts, why: g(r, 'why'), title: g(r, 'title'), by: g(r, 'by') });
+  }
+  return out;
 }
 // 배정 엑셀 한 장(행 배열) → 기록. 머리줄에서 열 위치를 찾음
 function parseAssignRows(rows){

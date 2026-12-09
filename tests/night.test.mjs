@@ -11,6 +11,13 @@ const to = html.indexOf('/* ================= 화면 ================= */', from
 const ctx = { module: { exports: {} }, console };
 vm.runInNewContext(html.slice(from, to), ctx);
 const L = ctx.module.exports;
+// 점수표 함수 묶음(비밀번호 잠금 앞)도 따로 실행
+{
+  const a = html.indexOf('/* ================= 점수표: 배정 엑셀 분류'), b = html.indexOf('/* ================= 비밀번호 잠금', a);
+  const c2 = { console };
+  vm.runInNewContext(html.slice(a, b) + ';this.parseBonusRows = parseBonusRows; this.parseAssignRows = parseAssignRows;', c2);
+  Object.assign(L, { parseBonusRows: c2.parseBonusRows, parseAssignRows: c2.parseAssignRows });
+}
 
 const KST = 9 * 3600 * 1000;
 const kst = (y, mo, d, h, mi = 0) => Date.UTC(y, mo - 1, d, h, mi) - KST;
@@ -84,4 +91,23 @@ test('mergeScheduleDays: 같은 날짜는 칸끼리 합침(전달 스포츠 야�
   assert.deepEqual({ ...m['2026-11-30'] }, { 가: '야근', 스: '야근', 다: '일근' });
   assert.deepEqual({ ...m['2026-12-01'] }, { 라: '야근' });
   assert.deepEqual({ ...m['2026-11-29'] }, { 나: '일근' });
+});
+
+test('parseBonusRows: 추가 점수 양식 읽기', () => {
+  const rows = [
+    ['편집 추가 점수 (데스크 정성 평가)'], ['노란 칸에만…'], [], ['작성 예:  2026-12-09 | 가가가 | 1 | …'], [],
+    ['날짜', '이름', '추가점수', '이유', '관련 기사 (선택)', '적은 사람 (선택)'],
+    ['2026-12-09', '가가가', '1', '급하게 온 리포트', '[8리] 서해', '마마마'],
+    ['2026.12.10', ' 나나나 ', '-0.5', '실수·재작업 (감점)', '', ''],
+    ['12/11', '다다다', '0.3', '', '', ''],
+    ['', '', '', '', '', ''],
+    ['2026-12-12', '', '1', '이름 없음', '', ''],
+    ['2026-12-12', '라라라', '점수아님', '', '', ''],
+  ];
+  const b = L.parseBonusRows(rows, 2026);
+  assert.equal(b.length, 3);
+  assert.deepEqual({ ...b[0] }, { date: '2026-12-09', name: '가가가', pts: 1, why: '급하게 온 리포트', title: '[8리] 서해', by: '마마마' });
+  assert.equal(b[1].date, '2026-12-10'); assert.equal(b[1].name, '나나나'); assert.equal(b[1].pts, -0.5);
+  assert.equal(b[2].date, '2026-12-11');
+  assert.equal(L.parseBonusRows([['제목', '편집기자']], 2026), null);
 });
