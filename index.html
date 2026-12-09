@@ -1139,7 +1139,7 @@ function startApp(DEF){
   /* ---- 표시 ---- */
   function itemHTML(v){
     const pg = v.progs.map(p => `<span class="tag p">${PROG_SHORT[p] || p}</span>`).join('');
-    return `<a class="item" href="https://news.sbs.co.kr/news/endPage.do?news_id=${esc(v.id)}" target="_blank" rel="noopener">
+    return `<a class="item" href="${/^Y/.test(v.id) ? 'https://youtu.be/' + esc(v.id.slice(1)) : 'https://news.sbs.co.kr/news/endPage.do?news_id=' + esc(v.id)}" target="_blank" rel="noopener">
       <span class="when">${fmtDate(v.t)}</span>
       <span class="t">${v.re ? '<span class="tag r">재편집</span>' : ''}${pg}${esc(v.title)}</span></a>`;
   }
