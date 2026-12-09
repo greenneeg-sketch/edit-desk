@@ -39,7 +39,7 @@ const dice = (A, B) => { let x = 0, n = 0; for (const [k, v] of A){ x += Math.mi
 const names = d => ((d.match(/영상\s*편집\s*[:：]\s*([^\n]*)/) || [, ''])[1].split(/\s*(?:디자인|그래픽|제작|구성|취재|촬영|CG|자막)\s*[:：]/)[0].match(/[가-힣]{2,4}/g) || []);
 const progOf = v => { const m = v.title.match(/\/\s*SBS\s*([^\/|#]+)$/) || v.title.match(/^\[([^\]]+)\]/); return m ? m[1].replace(/\s/g, '') : '(표시 없음)'; };
 const hpB = hp.map(a => ({ a, bg: bg(core(a.title)) }));
-let matched = 0, ytOnly = 0, teamOnly = 0; const onlyBy = {}, allBy = {}, teamBy = {};
+const dbg = []; let matched = 0, ytOnly = 0, teamOnly = 0; const onlyBy = {}, allBy = {}, teamBy = {};
 const ytNames = new Set(), hpNames = new Set(hp.flatMap(a => a.editors));
 for (const v of vids){
   const ns = names(v.description || ''); if (!ns.length) continue;
@@ -47,10 +47,11 @@ for (const v of vids){
   const t = Date.parse(v.publishedAt), B = bg(core(v.title));
   const hit = hpB.find(h => Math.abs(h.a.t - t) < 36 * 3600e3 && dice(B, h.bg) >= 0.6);
   const p = progOf(v); allBy[p] = (allBy[p] || 0) + 1;
-  if (hit) matched++; else { ytOnly++; onlyBy[p] = (onlyBy[p] || 0) + 1; if (ns.some(n => hpNames.has(n))){ teamOnly++; teamBy[p] = (teamBy[p] || 0) + 1; } }
+  if (hit) matched++; else { ytOnly++; onlyBy[p] = (onlyBy[p] || 0) + 1; if (ns.some(n => hpNames.has(n))){ if (p === '8뉴스' && dbg.length < 12){ let best = null; for (const h of hpB){ const d = dice(B, h.bg); if (!best || d > best.d) best = { d, h }; } dbg.push(`${v.publishedAt.slice(5, 16)} ${v.title.slice(0, 34)} ‖ 가장 비슷한 홈페이지: ${best ? best.d.toFixed(2) + ' ' + best.h.a.title.slice(0, 30) + ' ' + new Date(best.h.a.t + 9 * 3600e3).toISOString().slice(5, 16) : '-'}`); } teamOnly++; teamBy[p] = (teamBy[p] || 0) + 1; } }
 }
 console.log(`비교(최근 ${process.env.HOURS || 48}시간) 홈페이지 크레딧 기사 ${hp.length} · 유튜브 크레딧 영상 ${matched + ytOnly} → 홈페이지와 같은 것 ${matched}, 유튜브에만 ${ytOnly}`);
 console.log('유튜브 크레딧 영상 프로그램별', JSON.stringify(Object.entries(allBy).sort((a, b) => b[1] - a[1]).slice(0, 20)));
 console.log('유튜브에만 있는 것 프로그램별', JSON.stringify(Object.entries(onlyBy).sort((a, b) => b[1] - a[1]).slice(0, 20)));
 console.log('유튜브에만 있는 것 중 홈페이지에도 이름이 나오는 편집자(우리 팀) 것', teamOnly, JSON.stringify(Object.entries(teamBy).sort((a, b) => b[1] - a[1])));
+dbg.forEach(x => console.log('8뉴스만', x));
 console.log('편집자 이름 수: 유튜브', ytNames.size, '· 홈페이지', hpNames.size, '· 겹침', [...ytNames].filter(n => hpNames.has(n)).length);
