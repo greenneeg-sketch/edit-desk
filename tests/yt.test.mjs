@@ -48,3 +48,29 @@ test('mergeYt: 크레딧 없는 영상은 버리고, 같은 것은 합치고, �
   // 다시 돌려도 늘지 않음
   assert.deepEqual(mergeYt(db, [yt('a', '서울 첫눈 출근길 혼잡 / SBS 8뉴스', '영상편집 : 가가가', T + H), yt('b', '정부 무기형 도입 / SBS 12시뉴스', '영상편집 : 나나나', T + 16 * H)]), { added: 0, matched: 0 });
 });
+
+import { markReEdits, reporterOf } from '../scripts/collect.mjs';
+test('재편집: 같은 주제라도 취재기자가 다르면 새 리포트', () => {
+  assert.equal(reporterOf('… 강하게 반발했습니다. 가가가 기자입니다. 민주당이'), '가가가');
+  assert.equal(reporterOf('보도에 나나나 기자입니다. 지난'), '나나나');
+  assert.equal(reporterOf('결론 내기로 했습니다. 다다다 기자가 전해드립니다.'), '다다다');
+  assert.equal(reporterOf('워싱턴 라라라 특파원입니다.'), '라라라');
+  const t = Date.UTC(2026, 11, 8, 8);
+  const a = { id: 'A', t, progs: ['오뉴스'], editors: ['마'], title: '조희대 탄핵안 내일 발의…의총서 최종 처리 방식 결정', body: '조희대 대법원장 탄핵을 당론으로 정한 민주당이 내일 오전 국회에 탄핵소추안을 냅니다. 다다다 기자가 전해드립니다.' };
+  const b = { id: 'B', t: t + 19 * 3600e3, progs: ['12시뉴스'], editors: ['바'], title: '조희대 탄핵소추안 발의..이르면 내일 표결', body: '민주당이 오늘 오전 조희대 대법원장에 대한 탄핵소추안을 발의했습니다. 가가가 기자입니다.' };
+  markReEdits([a, b]);
+  assert.equal(b.re, undefined);
+  // 같은 기자면 재편집
+  const c = { ...b, id: 'C', body: '민주당이 오늘 오전 조희대 대법원장에 대한 탄핵소추안을 발의했습니다. 다다다 기자가 전해드립니다.', title: '조희대 탄핵안 내일 발의…의총서 최종 처리 방식 결정' };
+  markReEdits([a, c]);
+  assert.equal(c.re, 1);
+});
+
+test('재편집: 기자 이름 한 글자 오타는 같은 사람, 제목이 같으면 재편집', () => {
+  const t = Date.UTC(2026, 11, 8, 15);
+  const a = { id: 'A', t, progs: ['나이트라인'], editors: ['마'], title: '6가지 탄핵 사유 생중계…오늘 탄핵안 발의', body: '민주당이 탄핵 사유 여섯 가지를 생중계로 공개했습니다 오늘 탄핵안을 발의합니다 아아아 기자입니다' };
+  const b = { id: 'B', t: t + 6 * 3600e3, progs: ['모닝와이드'], editors: ['바'], title: '탄핵 사유 생중계…오늘 탄핵안 발의', body: '민주당이 탄핵 사유 여섯 가지를 생중계로 공개했습니다 오늘 탄핵안을 발의합니다 아아오 기자입니다' };
+  markReEdits([a, b]); assert.equal(b.re, 1);
+  const c = { id: 'C', t: t + 6 * 3600e3, progs: ['모닝와이드'], editors: ['바'], title: a.title, body: '전혀 다른 앵커 멘트 사사사 기자입니다' };
+  markReEdits([a, c]); assert.equal(c.re, 1);
+});

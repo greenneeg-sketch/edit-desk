@@ -131,6 +131,11 @@ function cos(a, b){
   for (const [k, v] of x){ const o = y.get(k); if (o) s += v * o; }
   return s;
 }
+// 본문 앵커 멘트에서 취재기자 이름: "가가가 기자입니다", "보도에 가가가 기자입니다", "가가가 기자가 전해드립니다", "가가가 특파원입니다"
+function reporterOf(body){
+  const m = String(body || '').match(/([가-힣]{2,4})\s*(?:기자|특파원)(?:입니다|가\s*(?:전해|보도|취재)[가-힣]*)/);
+  return m ? m[1] : '';
+}
 const normTitle = t => (t || '').replace(/^\[[^\]]*\]\s*/, '').replace(/[^가-힣a-zA-Z0-9]/g, '');
 function markReEdits(list){
   const asc = [...list].sort((a, b) => a.t - b.t);
@@ -144,7 +149,12 @@ function markReEdits(list){
       const otherProg = !a.progs.some(p => b.progs.includes(p));
       // 8뉴스·오뉴스는 앞선 기사를 키우거나 결과를 담아 새로 만드는 경우가 많아, 제목이 같을 때만 재편집으로 봄
       const titleOnly = a.progs.includes('8뉴스') || a.progs.includes('오뉴스');
-      if (sameTitle || (!titleOnly && otherProg && cos(vecs[i], vecs[j]) >= RE_SIM)){ a.re = 1; a.src = b.id; break; }
+      if (sameTitle){ a.re = 1; a.src = b.id; break; }
+      // 내용이 비슷해도 앵커 멘트의 취재기자가 다르면(한 글자 오타는 같은 사람) 같은 주제의 새 리포트
+      const ra = reporterOf(a.body), rb = reporterOf(b.body);
+      if (ra && rb && ra.length === rb.length && [...ra].filter((ch, k) => ch !== rb[k]).length > 1) continue;
+      if (ra && rb && ra.length !== rb.length) continue;
+      if (!titleOnly && otherProg && cos(vecs[i], vecs[j]) >= RE_SIM){ a.re = 1; a.src = b.id; break; }
     }
   }
 }
@@ -235,5 +245,5 @@ async function main(){
   console.log(`목록 ${found.size}건 · 새 기사 ${added} · 기사 열람 ${fetched} · 요청 ${requests}회 · 저장 ${list.length}건 (크레딧 없음 ${noCredit})`);
 }
 
-export { get, programList, dReportList, article, markReEdits, compact, monthOf, PROGRAMS, KST, DAY, kstDate };
+export { get, programList, dReportList, article, markReEdits, reporterOf, compact, monthOf, PROGRAMS, KST, DAY, kstDate };
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.error(e); process.exit(1); });
