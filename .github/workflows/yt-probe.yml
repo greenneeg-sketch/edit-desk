@@ -1,5 +1,8 @@
 name: 유튜브 키 시험
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      hours: { default: '48' }
 permissions:
   contents: read
 jobs:
@@ -13,3 +16,6 @@ jobs:
       - run: node scripts/yt-probe.mjs
         env:
           YT_KEY: ${{ secrets.YT_KEY }}
+          HOURS: ${{ github.event.inputs.hours }}
+      - uses: actions/upload-artifact@v4
+        with: { name: yt-probe, path: yt-probe.json }

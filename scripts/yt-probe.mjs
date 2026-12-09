@@ -10,9 +10,9 @@ const c = ch.items && ch.items[0];
 if (!c){ console.log('채널을 못 찾음'); process.exit(1); }
 console.log('채널', c.snippet.title, c.id, '영상 수', c.statistics.videoCount);
 const up = c.contentDetails.relatedPlaylists.uploads;
-const since = Date.now() - 48 * 3600e3;
+const since = Date.now() - (+process.env.HOURS || 48) * 3600e3;
 const vids = []; let tok = '';
-for (let i = 0; i < 20; i++){
+for (let i = 0; i < 80; i++){
   const j = await api('playlistItems', { part: 'snippet', playlistId: up, maxResults: 50, ...(tok ? { pageToken: tok } : {}) });
   for (const it of j.items){ const t = Date.parse(it.snippet.publishedAt); if (t >= since) vids.push(it.snippet); }
   const last = j.items[j.items.length - 1]; if (!j.nextPageToken || Date.parse(last.snippet.publishedAt) < since) break; tok = j.nextPageToken;
@@ -27,3 +27,6 @@ console.log('설명란 프로그램 단서', JSON.stringify(dl));
 withEd.slice(0, 12).forEach(v => console.log('예', v.publishedAt.slice(5, 16), '|', v.title.slice(0, 40), '| 편집:', ed(v)));
 const noEd = vids.filter(v => !ed(v)).slice(0, 6);
 noEd.forEach(v => console.log('크레딧없음', v.title.slice(0, 40), '| 설명 끝:', (v.description || '').slice(-80).replace(/\n/g, ' ')));
+
+import fs from 'node:fs';
+fs.writeFileSync('yt-probe.json', JSON.stringify(vids.map(v => ({ id: v.resourceId && v.resourceId.videoId, t: v.publishedAt, title: v.title, credit: ((v.description || '').match(/영상\s*편집\s*[:：][^\n]*/) || [''])[0], tail: (v.description || '').slice(-200) }))));
