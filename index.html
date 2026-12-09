@@ -1357,7 +1357,9 @@ function startApp(DEF){
   }
   /* ---- 연간 리포트 ---- */
   (function(){ const y = new Date(Date.now() + KST).getUTCFullYear();
-    $('#yearSeg').innerHTML = [y, y - 1].map((v, i) => `<button data-y="${v}" class="${i ? '' : 'on'}">${v}년</button>`).join(''); })();
+    // 모아 둔 해: 2022년부터 올해까지
+    const ys = []; for (let v = y; v >= 2022; v--) ys.push(v);
+    $('#yearSeg').innerHTML = ys.map((v, i) => `<button data-y="${v}" class="${i ? '' : 'on'}">${v}년</button>`).join(''); })();
   // 연도별 데이터: { items, sched: [12개월 근무표 | null], schedState: 'idle'|'loading'|'done' }
   const yearData = {};
   const thisYear = new Date(Date.now() + KST).getUTCFullYear();
