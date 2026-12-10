@@ -486,6 +486,11 @@
         <button class="btn small" id="admLock" style="background:none;border:1px solid var(--line-2);color:var(--text)">이 기기에서 잠그기</button>
       </div>
       <div class="hint" id="admMsg"></div>
+      <div id="ndsBox" hidden style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+        <div style="font-weight:700">NDS 연결 <span class="tag" style="margin-left:6px">테스트</span></div>
+        <div class="hint" style="margin-top:4px">회사 PC 크롬에서 아래 버튼을 즐겨찾기 막대로 끌어다 놓으세요. NDS 영상편집의뢰 목록에서 의뢰를 하나 누른 뒤 즐겨찾기의 "배정 추천"을 누르면, 그 의뢰의 제목·프로그램·부서·기사 내용으로 이 보드의 배정 추천이 열려요. 내용은 그 PC 브라우저 안에서만 넘어가고 저장되지 않아요.</div>
+        <a class="btn small ghost" id="ndsLink" href="javascript:(()%20=>%20{%20const%20BOARD%20=%20'https://greenneeg-sketch.github.io/edit-desk/';%20const%20rows%20=%20[...document.querySelectorAll('.ag-row-selected')].filter(r%20=>%20r.querySelector('[col-id=%22title%22]'));%20if%20(!rows.length){%20alert('%EB%AA%A9%EB%A1%9D%EC%97%90%EC%84%9C%20%EC%9D%98%EB%A2%B0%EB%A5%BC%20%ED%95%98%EB%82%98%20%EB%88%84%EB%A5%B8%20%EB%92%A4%20%EB%8B%A4%EC%8B%9C%20%EB%88%8C%EB%9F%AC%20%EC%A3%BC%EC%84%B8%EC%9A%94.');%20return;%20}%20const%20r%20=%20rows[0];%20const%20cell%20=%20c%20=>%20{%20const%20e%20=%20r.querySelector('[col-id=%22'%20%2B%20c%20%2B%20'%22]');%20return%20e%20?%20e.innerText.trim()%20:%20'';%20};%20let%20body%20=%20'';%20const%20label%20=%20[...document.querySelectorAll('span')].find(s%20=>%20s.textContent.trim()%20===%20'%EA%B8%B0%EC%82%AC%20%EB%82%B4%EC%9A%A9');%20if%20(label){%20let%20a%20=%20label.parentElement;%20while%20(a%20%26%26%20!a.querySelector('.vdc-readonly,%20.ProseMirror'))%20a%20=%20a.parentElement;%20const%20ed%20=%20a%20%26%26%20(a.querySelector('.vdc-readonly')%20%7C%7C%20a.querySelector('.ProseMirror'));%20if%20(ed)%20body%20=%20ed.innerText.trim().slice(0,%204000);%20}%20const%20p%20=%20{%20t:%20cell('title'),%20p:%20cell('brdcPgmNm'),%20d:%20cell('reporterDepartmentName'),%20s:%20cell('requestStatusCodeName'),%20b:%20body%20};%20const%20enc%20=%20btoa(unescape(encodeURIComponent(JSON.stringify(p)))).replace(/%5C%2B/g,%20'-').replace(/%5C//g,%20'_').replace(/=%2B%24/,%20'');%20const%20w%20=%20window.open(BOARD%20%2B%20'%23nds='%20%2B%20enc,%20'editdesk');%20if%20(!w)%20alert('%ED%8C%9D%EC%97%85%EC%9D%B4%20%EB%A7%89%ED%98%94%EC%96%B4%EC%9A%94.%20%EC%A3%BC%EC%86%8C%EC%B0%BD%20%EC%98%A4%EB%A5%B8%EC%AA%BD%EC%97%90%EC%84%9C%20%EC%9D%B4%20%EC%82%AC%EC%9D%B4%ED%8A%B8%EC%9D%98%20%ED%8C%9D%EC%97%85%EC%9D%84%20%ED%97%88%EC%9A%A9%ED%95%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94.');%20})();" style="display:inline-flex;align-items:center;text-decoration:none;margin-top:8px" onclick="event.preventDefault();alert('클릭하지 말고 즐겨찾기 막대로 끌어다 놓으세요.')">배정 추천</a>
+      </div>
     </div>
   </section>
 </main>
@@ -1067,6 +1072,30 @@ function startApp(DEF){
     if (p.s){ LS.set('sheet', p.s); $('#sheetUrl').value = p.s; }
     setTimeout(() => status('공유받은 설정을 적용했어요.'), 1500);
   })();
+
+  // [테스트] NDS 영상편집의뢰 북마클릿(tools/nds-bookmarklet.js)이 #nds= 로 넘긴 의뢰를 배정 추천에 채움
+  // 받은 내용은 저장하지 않고 주소에서도 바로 지움
+  const NDS_PROG = [[/모닝/, '모닝와이드'], [/10시/, '10시뉴스'], [/12시/, '12시뉴스'], [/오뉴스|5시/, '오뉴스'],
+                    [/8시|8뉴스/, '8뉴스'], [/나이트/, '나이트라인'], [/디지털|D리포트/, 'D리포트']];
+  const NDS_FIELD = [[/^정치/, '정치'], [/^국제/, '국제'], [/^(경제|문화|산업|금융)/, '경제'], [/^(사회|전국|네트|법조)/, '사회'], [/^스포츠/, '스포츠']];
+  function applyNds(){
+    const m = location.hash.match(/^#nds=([\w-]+)/);
+    if (!m) return;
+    history.replaceState(null, '', location.pathname);
+    let p;
+    try { p = JSON.parse(b64dec(m[1])); } catch (e){ status('NDS 의뢰를 읽지 못했어요.'); return; }
+    const pick = (list, v) => (list.find(([re]) => re.test(v || '')) || [null, ''])[1];
+    const pg = pick(NDS_PROG, p.p), fd = pick(NDS_FIELD, p.d);
+    fitProg = pg; fitField = fd; nightKind = '';
+    document.querySelectorAll('#fitProgSeg button').forEach(b => b.classList.toggle('on', b.dataset.g === pg));
+    document.querySelectorAll('#fitFieldSeg button').forEach(b => b.classList.toggle('on', b.dataset.f === fd));
+    $('#article').value = [p.t, p.b].filter(Boolean).join('\n\n');
+    document.querySelector('nav button[data-tab="fit"]').click();
+    if (items.length) renderFit();
+    status(`NDS 의뢰를 불러왔어요 · ${p.p || '프로그램 없음'} → ${pg || '근무자 전체'} · ${p.d || '부서 없음'} → ${fd ? FIELDS[fd].label : '자동 판별'}`);
+  }
+  applyNds();
+  addEventListener('hashchange', applyNds);
 
   /* ---- 데이터 ---- */
   function recompute(){ inferred = inferFields(items, roster, Date.now() - 90 * DAY); }
@@ -1755,6 +1784,7 @@ function startApp(DEF){
   function admShow(on){
     $('#scoreNav').hidden = !on;
     $('#guideDesk').hidden = !on;
+    $('#ndsBox').hidden = !on;
     $('#admLocked').style.display = on ? 'none' : 'flex';
     $('#admOpen').hidden = !on; $('#admOpen').style.display = on ? 'flex' : 'none';
   }
