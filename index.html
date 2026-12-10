@@ -363,7 +363,7 @@
       <button data-f="스포츠">스포츠</button>
     </div>
     <button class="btn" id="fitBtn" style="width:100%">적합도 보기</button>
-    <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>. 프로그램을 고르면 그 시간대 근무조만 추천하고, 휴무·데스크·인제스트는 빠집니다.</div>
+    <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>, 최근 7일 근무일당 일이 후보 평균보다 많으면 <b>최대 15점</b>까지 깎아요. 프로그램을 고르면 그 시간대 근무조만 추천하고, 휴무·데스크·인제스트는 빠집니다.</div>
    </div>
     <div id="fitResult" style="margin-top:12px"><div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div></div>
   </section>
@@ -824,6 +824,12 @@ function parseSchedule(rows, year, month){
 function sheetIdFrom(url){ const m = String(url || '').match(/\/d\/([\w-]{20,})/); return m ? m[1] : (/^[\w-]{20,}$/.test(url) ? url : ''); }
 
 // 프로그램별 배정 가능한 근무조
+// 낮 배정 업무량 감점: 최근 7일 근무일당 신규가 팀 평균보다 많은 비율 × 20점, 최대 15점
+const LOAD_K = 20, LOAD_MAX = 15;
+function loadPenalty(load, avg){
+  if (!(avg > 0) || !(load > avg)) return 0;
+  return Math.min(LOAD_MAX, Math.round((load / avg - 1) * LOAD_K));
+}
 function eligibleShifts(prog, now){
   const issue = now < ISSUE_END ? ['이슈'] : [];
   if (prog === '모닝와이드') return ['야근'];
@@ -894,7 +900,7 @@ function mergeScheduleDays(prev, cur){
   for (const [k, v] of Object.entries(cur || {})) out[k] = { ...(out[k] || {}), ...v };
   return out;
 }
-if (typeof module !== 'undefined') module.exports = {
+if (typeof module !== 'undefined') module.exports = { loadPenalty,
   parseRoster, countBy, buildIndex, similarity, recommend, classifyField, periodStart, cateField, inferFields,
   parseCSV, parseSchedule, splitNames, eligibleShifts, FIELDS,
   isNightTime, nightWorkday, nightCrew, findOrigin8, nightLoad, nightRank, mergeScheduleDays
@@ -1402,6 +1408,10 @@ function startApp(DEF){
     const load7 = name => { const w = workDays7(name); return w === null ? (recent.get(name) || 0) : (recent.get(name) || 0) / Math.max(1, w); };
     const vals = pool.map(r => load7(r.name)).sort((a, b) => a - b);
     const median = vals.length ? vals[Math.floor((vals.length - 1) / 2)] : 0;
+    // 업무량 감점: 후보들 평균보다 최근 근무일당 신규가 많으면 깎고 다시 정렬
+    const avgLoad = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+    groups = groups.map(([t, list, dim]) => [t, list.map(r => { const pen = loadPenalty(load7(r.name), avgLoad);
+      return { ...r, pen, score: Math.max(0, r.score - pen) }; }).sort((a, b) => b.score - a.score), dim]);
     const rowHTML = (r, dim) => {
       const n7 = recent.get(r.name) || 0;
       const free = !dim && load7(r.name) <= median ? '<span class="tag free">여유</span>' : '';
@@ -1412,7 +1422,7 @@ function startApp(DEF){
           <div class="barwrap"><div class="bar" style="width:${r.score}%"></div></div>
           <span class="pct">${r.score}%</span>
         </div>
-        <div class="meta">${fm}경험 ${r.expPct}% · 최근 7일 신규 <b>${n7}건</b>${workDays7(r.name) !== null ? ` (근무 ${workDays7(r.name)}일, 하루 ${load7(r.name).toFixed(1)}건)` : ''}${free}${tags(r.name)}</div>
+        <div class="meta">${fm}경험 ${r.expPct}%${r.pen ? ` · <span style="color:var(--warn)">업무량 −${r.pen}점</span>` : ''} · 최근 7일 신규 <b>${n7}건</b>${workDays7(r.name) !== null ? ` (근무 ${workDays7(r.name)}일, 하루 ${load7(r.name).toFixed(1)}건)` : ''}${free}${tags(r.name)}</div>
         <div class="detail">${r.similar.length
           ? '<div class="hint" style="margin:0 0 4px">비슷했던 과거 아이템</div>' + r.similar.map(x => itemHTML(x.v)).join('')
           : '<span style="color:var(--sub)">비슷한 과거 아이템 없음</span>'}</div>

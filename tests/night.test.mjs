@@ -119,3 +119,12 @@ test('eligibleShifts: 10시·12시 뉴스는 일근·11시 근무자', () => {
   assert.deepEqual([...L.eligibleShifts('12시뉴스', Date.UTC(2027, 1, 1))], ['일근', '일근11']);
   assert.deepEqual([...L.eligibleShifts('10시뉴스', Date.UTC(2027, 1, 1))], ['일근', '일근11']);
 });
+
+test('loadPenalty: 팀 평균보다 많이 한 만큼만 깎고 15점에서 멈춤', () => {
+  assert.equal(L.loadPenalty(1, 1), 0);        // 평균
+  assert.equal(L.loadPenalty(0.5, 1), 0);      // 평균보다 적으면 0
+  assert.equal(L.loadPenalty(1.5, 1), 10);     // 1.5배 → 10점
+  assert.equal(L.loadPenalty(2, 1), 15);       // 2배 → 20이지만 최대 15
+  assert.equal(L.loadPenalty(9, 0), 0);        // 평균 0이면 깎지 않음
+  assert.equal(L.loadPenalty(1.25, 1), 5);
+});
