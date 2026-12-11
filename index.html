@@ -331,6 +331,7 @@
       <button class="btn small ghost" id="clearArticle">지우기</button>
     </div>
     <textarea id="article" placeholder="새 아이템 기사 내용을 붙여넣으세요. 제목만 넣어도 됩니다."></textarea>
+    <button class="btn" id="fitBtn" style="width:100%;margin-top:8px">적합도 보기</button>
     <label>배정 시간</label>
     <div class="seg primary" id="fitModeSeg">
       <button data-m="day">낮 배정</button>
@@ -347,8 +348,9 @@
     </div>
     <div id="fitProgBox">
     <label>방송 프로그램</label>
+    <div class="hint" id="fitProgHint" style="margin:-2px 2px 6px">프로그램을 고르면 그 시간대 근무자만 후보로 남아요. 안 고르면 오늘 근무자 전체가 후보예요.</div>
     <div class="seg" id="fitProgSeg">
-      <button data-g="" class="on">근무자 전체</button>
+      <button data-g="" class="on">선택 안 함</button>
       <button data-g="모닝와이드">모닝와이드</button>
       <button data-g="10시뉴스">10시뉴스</button>
       <button data-g="12시뉴스">12시뉴스</button>
@@ -367,7 +369,6 @@
       <button data-f="사회">사회</button>
       <button data-f="스포츠">스포츠</button>
     </div>
-    <button class="btn" id="fitBtn" style="width:100%">적합도 보기</button>
     <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>, 최근 7일 근무일당 일이 후보 평균보다 많으면 <b>최대 15점</b>까지 깎아요. 프로그램을 고르면 그 시간대 근무조만 추천하고, 휴무·데스크·인제스트는 빠집니다.</div>
    </div>
     <div id="fitResult" style="margin-top:12px"><div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div></div>
@@ -1021,7 +1022,13 @@ function startApp(DEF){
   seg('#sortSeg', 'o', v => { order = v; LS.set('order', v); renderStats(); });
   document.querySelectorAll('#sortSeg button').forEach(b => b.classList.toggle('on', b.dataset.o === order));
   seg('#fitFieldSeg', 'f', v => { fitField = v; if ($('#article').value.trim()) renderFit(); });
-  seg('#fitProgSeg', 'g', v => { fitProg = v; if ($('#article').value.trim()) renderFit(); });
+  // 프로그램을 고르면 어느 근무조가 후보인지 바로 아래에 보여 줌
+  function progHint(){
+    $('#fitProgHint').textContent = fitProg
+      ? `${fitProg} 후보: ${eligibleShifts(fitProg, Date.now()).map(x => SHIFT_LABEL[x] || x).join('·')} 근무자`
+      : '프로그램을 고르면 그 시간대 근무자만 후보로 남아요. 안 고르면 오늘 근무자 전체가 후보예요.';
+  }
+  seg('#fitProgSeg', 'g', v => { fitProg = v; progHint(); if ($('#article').value.trim()) renderFit(); });
   // 야근 배정: 모드(null = 시간으로 자동), 이번 아이템 종류('' = 8뉴스 원본 있으면 시제 수정)
   let fitMode = null, nightKind = '';
   const isNight = () => fitMode ? fitMode === 'night' : isNightTime(Date.now());
@@ -1103,7 +1110,7 @@ function startApp(DEF){
     $('#article').value = [p.t, p.b].filter(Boolean).join('\n\n');
     document.querySelector('nav button[data-tab="fit"]').click();
     if (items.length) renderFit();
-    status(`NDS 의뢰를 불러왔어요 · ${p.p || '프로그램 없음'} → ${pg || '근무자 전체'} · ${p.d || '부서 없음'} → ${fd ? FIELDS[fd].label : '자동 판별'}`);
+    status(`NDS 의뢰를 불러왔어요 · ${p.p || '프로그램 없음'} → ${pg || '프로그램 선택 안 함'} · ${p.d || '부서 없음'} → ${fd ? FIELDS[fd].label : '자동 판별'}`);
   }
   applyNds();
   addEventListener('hashchange', applyNds);
@@ -1367,7 +1374,7 @@ function startApp(DEF){
     });
   }
   function renderFit(){
-    syncFitMode();
+    syncFitMode(); progHint();
     const text = $('#article').value.trim();
     const box = $('#fitResult');
     if (!text){
