@@ -128,3 +128,25 @@ test('loadPenalty: 팀 평균보다 많이 한 만큼만 깎고 15점에서 멈�
   assert.equal(L.loadPenalty(9, 0), 0);        // 평균 0이면 깎지 않음
   assert.equal(L.loadPenalty(1.25, 1), 5);
 });
+
+test('nightAssign: 같은 기사·같은 사람은 한 번만, 다른 사람이면 옮기고, 다시 누르면 취소', () => {
+  const day = '2026-12-11';
+  let r = L.nightAssign(null, day, { name: '가가가', kind: 'new', title: '예산안 통과', t: 1 });
+  assert.equal(r.action, 'added'); assert.equal(r.log.list.length, 1);
+  r = L.nightAssign(r.log, day, { name: '가가가', kind: 'new', title: '예산안 통과', t: 2 });
+  assert.equal(r.action, 'same'); assert.equal(r.log.list.length, 1);
+  r = L.nightAssign(r.log, day, { name: '나나나', kind: 'new', title: '예산안 통과 ', t: 3 });
+  assert.equal(r.action, 'moved'); assert.equal(r.log.list.length, 1); assert.equal(r.log.list[0].name, '나나나');
+  r = L.nightAssign(r.log, day, { name: '가가가', kind: 'tense', title: '다른 기사', t: 4 });
+  assert.equal(r.log.list.length, 2);
+  // 제목이 없으면 매번 새로 쌓음
+  r = L.nightAssign(r.log, day, { name: '가가가', kind: 'new', title: '', t: 5 });
+  r = L.nightAssign(r.log, day, { name: '가가가', kind: 'new', title: '', t: 6 });
+  assert.equal(r.log.list.length, 4);
+  // 취소
+  let c = L.nightCancel(r.log, '나나나', '예산안 통과');
+  assert.equal(c.list.length, 3); assert.ok(!c.list.some(e => e.name === '나나나'));
+  // 다른 근무일 기록은 새로 시작
+  r = L.nightAssign({ day: '2026-12-10', list: [{ name: '가가가', kind: 'new', title: '예산안 통과', t: 0 }] }, day, { name: '가가가', kind: 'new', title: '예산안 통과', t: 7 });
+  assert.equal(r.action, 'added'); assert.equal(r.log.list.length, 1); assert.equal(r.log.day, day);
+});
