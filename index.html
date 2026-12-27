@@ -335,7 +335,7 @@
       <button class="btn small" id="pasteBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:5px"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>붙여넣기</button>
       <button class="btn small ghost" id="clearArticle">지우기</button>
     </div>
-    <textarea id="article" placeholder="새 아이템 기사 내용을 붙여넣으세요. 제목만 넣어도 됩니다."></textarea>
+    <textarea id="article" autocomplete="off" placeholder="새 아이템 기사 내용을 붙여넣으세요. 제목만 넣어도 됩니다."></textarea>
     <button class="btn" id="fitBtn" style="width:100%;margin-top:8px">적합도 보기</button>
     <label>배정 시간</label>
     <div class="seg primary" id="fitModeSeg">
@@ -499,8 +499,8 @@
       <div class="hint" id="admMsg"></div>
       <div id="ndsBox" hidden style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
         <div style="font-weight:700">NDS 연결 <span class="tag" style="margin-left:6px">테스트</span></div>
-        <div class="hint" style="margin-top:4px">회사 PC 크롬에서 아래 버튼을 즐겨찾기 막대로 끌어다 놓으세요. NDS 영상편집의뢰 목록에서 의뢰를 하나 누른 뒤 즐겨찾기의 "배정 추천"을 누르면, 그 의뢰의 제목·프로그램·부서·기사 내용으로 이 보드의 배정 추천이 열려요. 내용은 그 PC 브라우저 안에서만 넘어가고 저장되지 않아요.</div>
-        <a class="btn small ghost" id="ndsLink" href="javascript:(()%20=>%20{%20const%20BOARD%20=%20'https://greenneeg-sketch.github.io/edit-desk/';%20const%20rows%20=%20[...document.querySelectorAll('.ag-row-selected')].filter(r%20=>%20r.querySelector('[col-id=%22title%22]'));%20if%20(!rows.length){%20alert('%EB%AA%A9%EB%A1%9D%EC%97%90%EC%84%9C%20%EC%9D%98%EB%A2%B0%EB%A5%BC%20%ED%95%98%EB%82%98%20%EB%88%84%EB%A5%B8%20%EB%92%A4%20%EB%8B%A4%EC%8B%9C%20%EB%88%8C%EB%9F%AC%20%EC%A3%BC%EC%84%B8%EC%9A%94.');%20return;%20}%20const%20r%20=%20rows[0];%20const%20cell%20=%20c%20=>%20{%20const%20e%20=%20r.querySelector('[col-id=%22'%20%2B%20c%20%2B%20'%22]');%20return%20e%20?%20e.innerText.trim()%20:%20'';%20};%20let%20body%20=%20'';%20const%20label%20=%20[...document.querySelectorAll('span')].find(s%20=>%20s.textContent.trim()%20===%20'%EA%B8%B0%EC%82%AC%20%EB%82%B4%EC%9A%A9');%20if%20(label){%20let%20a%20=%20label.parentElement;%20while%20(a%20%26%26%20!a.querySelector('.vdc-readonly,%20.ProseMirror'))%20a%20=%20a.parentElement;%20const%20ed%20=%20a%20%26%26%20(a.querySelector('.vdc-readonly')%20%7C%7C%20a.querySelector('.ProseMirror'));%20if%20(ed)%20body%20=%20ed.innerText.trim().slice(0,%204000);%20}%20const%20p%20=%20{%20t:%20cell('title'),%20p:%20cell('brdcPgmNm'),%20d:%20cell('reporterDepartmentName'),%20s:%20cell('requestStatusCodeName'),%20b:%20body%20};%20const%20enc%20=%20btoa(unescape(encodeURIComponent(JSON.stringify(p)))).replace(/%5C%2B/g,%20'-').replace(/%5C//g,%20'_').replace(/=%2B%24/,%20'');%20const%20w%20=%20window.open(BOARD%20%2B%20'%23nds='%20%2B%20enc,%20'editdesk');%20if%20(!w)%20alert('%ED%8C%9D%EC%97%85%EC%9D%B4%20%EB%A7%89%ED%98%94%EC%96%B4%EC%9A%94.%20%EC%A3%BC%EC%86%8C%EC%B0%BD%20%EC%98%A4%EB%A5%B8%EC%AA%BD%EC%97%90%EC%84%9C%20%EC%9D%B4%20%EC%82%AC%EC%9D%B4%ED%8A%B8%EC%9D%98%20%ED%8C%9D%EC%97%85%EC%9D%84%20%ED%97%88%EC%9A%A9%ED%95%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94.');%20})();" style="display:inline-flex;align-items:center;text-decoration:none;margin-top:8px" onclick="event.preventDefault();alert('클릭하지 말고 즐겨찾기 막대로 끌어다 놓으세요.')">배정 추천</a>
+        <div class="hint" style="margin-top:4px">회사 PC 크롬에서 아래 버튼을 즐겨찾기 막대로 끌어다 놓으세요. NDS 영상편집의뢰 목록에서 의뢰를 하나 누른 뒤 즐겨찾기의 "배정 추천"을 누르면, 그 의뢰의 제목·프로그램·부서·기사 내용으로 이 보드의 배정 추천이 열려요. 내용은 두 창 사이로만 건네고 주소나 방문 기록에 남기지 않아요. <b>12월 27일 전에 설치한 버튼은 지우고 새로 끌어다 놓으세요.</b></div>
+        <a class="btn small ghost" id="ndsLink" href="javascript:(()%20=>%20{%20const%20ORIGIN%20=%20'https://greenneeg-sketch.github.io';%20const%20rows%20=%20[...document.querySelectorAll('.ag-row-selected')].filter(r%20=>%20r.querySelector('[col-id=%22title%22]'));%20if%20(!rows.length){%20alert('%EB%AA%A9%EB%A1%9D%EC%97%90%EC%84%9C%20%EC%9D%98%EB%A2%B0%EB%A5%BC%20%ED%95%98%EB%82%98%20%EB%88%84%EB%A5%B8%20%EB%92%A4%20%EB%8B%A4%EC%8B%9C%20%EB%88%8C%EB%9F%AC%20%EC%A3%BC%EC%84%B8%EC%9A%94.');%20return;%20}%20const%20r%20=%20rows[0];%20const%20cell%20=%20c%20=>%20{%20const%20e%20=%20r.querySelector('[col-id=%22'%20%2B%20c%20%2B%20'%22]');%20return%20e%20?%20e.innerText.trim()%20:%20'';%20};%20let%20body%20=%20'';%20const%20label%20=%20[...document.querySelectorAll('span')].find(s%20=>%20s.textContent.trim()%20===%20'%EA%B8%B0%EC%82%AC%20%EB%82%B4%EC%9A%A9');%20if%20(label){%20let%20a%20=%20label.parentElement;%20while%20(a%20%26%26%20!a.querySelector('.vdc-readonly,%20.ProseMirror'))%20a%20=%20a.parentElement;%20const%20ed%20=%20a%20%26%26%20(a.querySelector('.vdc-readonly')%20%7C%7C%20a.querySelector('.ProseMirror'));%20if%20(ed)%20body%20=%20ed.innerText.trim().slice(0,%204000);%20}%20const%20msg%20=%20{%20type:%20'edit-desk-nds',%20id:%20Date.now()%20%2B%20'-'%20%2B%20Math.random(),%20t:%20cell('title'),%20p:%20cell('brdcPgmNm'),%20d:%20cell('reporterDepartmentName'),%20b:%20body%20};%20const%20w%20=%20window.open(ORIGIN%20%2B%20'/edit-desk/%23nds',%20'editdesk');%20if%20(!w){%20alert('%ED%8C%9D%EC%97%85%EC%9D%B4%20%EB%A7%89%ED%98%94%EC%96%B4%EC%9A%94.%20%EC%A3%BC%EC%86%8C%EC%B0%BD%20%EC%98%A4%EB%A5%B8%EC%AA%BD%EC%97%90%EC%84%9C%20%EC%9D%B4%20%EC%82%AC%EC%9D%B4%ED%8A%B8%EC%9D%98%20%ED%8C%9D%EC%97%85%EC%9D%84%20%ED%97%88%EC%9A%A9%ED%95%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94.');%20return;%20}%20let%20n%20=%200;%20const%20stop%20=%20()%20=>%20{%20clearInterval(timer);%20removeEventListener('message',%20onAck);%20};%20const%20onAck%20=%20e%20=>%20{%20if%20(e.origin%20===%20ORIGIN%20%26%26%20e.data%20%26%26%20e.data.type%20===%20'edit-desk-ack'%20%26%26%20e.data.id%20===%20msg.id)%20stop();%20};%20addEventListener('message',%20onAck);%20const%20timer%20=%20setInterval(()%20=>%20{%20if%20(w.closed%20%7C%7C%20%2B%2Bn%20>%20240){%20stop();%20return;%20}%20try%20{%20w.postMessage(msg,%20ORIGIN);%20}%20catch%20(e)%20{}%20},%20500);%20})();" style="display:inline-flex;align-items:center;text-decoration:none;margin-top:8px" onclick="event.preventDefault();alert('클릭하지 말고 즐겨찾기 막대로 끌어다 놓으세요.')">배정 추천</a>
       </div>
     </div>
   </section>
@@ -832,6 +832,8 @@ function parseSchedule(rows, year, month){
   }
   return { days, desks, groups, roles };
 }
+// 탭 제목의 연·월 확인. "2027년 1월"과 "2027년 01월"을 모두 받음
+function monthTitleRe(y, m, word){ return new RegExp(`${y}년\\s*0?${m}월${word ? '\\s*' + word : ''}`); }
 function sheetIdFrom(url){ const m = String(url || '').match(/\/d\/([\w-]{20,})/); return m ? m[1] : (/^[\w-]{20,}$/.test(url) ? url : ''); }
 
 // 프로그램별 배정 가능한 근무조
@@ -929,7 +931,7 @@ function mergeScheduleDays(prev, cur){
   for (const [k, v] of Object.entries(cur || {})) out[k] = { ...(out[k] || {}), ...v };
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { loadPenalty,
+if (typeof module !== 'undefined') module.exports = { loadPenalty, monthTitleRe,
   parseRoster, countBy, buildIndex, similarity, recommend, classifyField, periodStart, cateField, inferFields,
   parseCSV, parseSchedule, splitNames, eligibleShifts, FIELDS,
   isNightTime, nightWorkday, nightCrew, findOrigin8, nightLoad, nightRank, mergeScheduleDays, nightAssign, nightCancel
@@ -1114,17 +1116,13 @@ function startApp(DEF){
     setTimeout(() => status('공유받은 설정을 적용했어요.'), 1500);
   })();
 
-  // [테스트] NDS 영상편집의뢰 북마클릿(tools/nds-bookmarklet.js)이 #nds= 로 넘긴 의뢰를 배정 추천에 채움
-  // 받은 내용은 저장하지 않고 주소에서도 바로 지움
+  // [테스트] NDS 영상편집의뢰 북마클릿(tools/nds-bookmarklet.js)이 창 사이 메시지로 건넨 의뢰를 배정 추천에 채움
+  // 주소에 실으면 방문 기록에 원고가 남으므로 메시지로만 받고, 받은 내용은 저장하지 않음
+  const NDS_ORIGIN = 'https://nds.sbs.co.kr';
   const NDS_PROG = [[/모닝/, '모닝와이드'], [/10시/, '10시뉴스'], [/12시/, '12시뉴스'], [/오뉴스|5시/, '오뉴스'],
                     [/8시|8뉴스/, '8뉴스'], [/나이트/, '나이트라인'], [/디지털|D리포트/, 'D리포트']];
   const NDS_FIELD = [[/^정치/, '정치'], [/^국제/, '국제'], [/^(경제|문화|산업|금융)/, '경제'], [/^(사회|전국|네트|법조)/, '사회'], [/^스포츠/, '스포츠']];
-  function applyNds(){
-    const m = location.hash.match(/^#nds=([\w-]+)/);
-    if (!m) return;
-    history.replaceState(null, '', location.pathname);
-    let p;
-    try { p = JSON.parse(b64dec(m[1])); } catch (e){ status('NDS 의뢰를 읽지 못했어요.'); return; }
+  function applyNds(p){
     const pick = (list, v) => (list.find(([re]) => re.test(v || '')) || [null, ''])[1];
     const pg = pick(NDS_PROG, p.p), fd = pick(NDS_FIELD, p.d);
     fitProg = pg; fitField = fd; nightKind = '';
@@ -1135,8 +1133,23 @@ function startApp(DEF){
     if (items.length) renderFit();
     status(`NDS 의뢰를 불러왔어요 · ${p.p || '프로그램 없음'} → ${pg || '프로그램 선택 안 함'} · ${p.d || '부서 없음'} → ${fd ? FIELDS[fd].label : '자동 판별'}`);
   }
-  applyNds();
-  addEventListener('hashchange', applyNds);
+  let ndsLast = '';
+  addEventListener('message', e => {
+    const p = e.data;
+    if (e.origin !== NDS_ORIGIN || !p || p.type !== 'edit-desk-nds') return;
+    if (e.source) e.source.postMessage({ type: 'edit-desk-ack', id: p.id }, NDS_ORIGIN);
+    if (p.id === ndsLast) return;   // 답이 닿기 전에 한 번 더 온 같은 의뢰
+    ndsLast = p.id;
+    applyNds({ t: String(p.t || ''), p: String(p.p || ''), d: String(p.d || ''), b: String(p.b || '').slice(0, 4000) });
+  });
+  function ndsHash(){
+    if (!/^#nds/.test(location.hash)) return;
+    const old = /^#nds=/.test(location.hash);
+    history.replaceState(null, '', location.pathname);
+    if (old) alert('예전 "배정 추천" 버튼이에요. 기사 원고가 크롬 방문 기록에 남아서 더는 쓰지 않아요.\n설정 > 관리자에서 새 버튼으로 바꾸고, 방문 기록에서 edit-desk를 찾아 지워 주세요.');
+  }
+  ndsHash();
+  addEventListener('hashchange', ndsHash);
 
   /* ---- 데이터 ---- */
   function recompute(){ inferred = inferFields(items, roster, Date.now() - 90 * DAY); }
@@ -1150,8 +1163,12 @@ function startApp(DEF){
       items = Object.values(j.articles || {}).sort((a, b) => b.t - a.t);
       updated = j.updated || 0;
       const age = Date.now() - updated;
-      $('#staleWarn').style.display = age > 3600e3 ? 'block' : 'none';
+      // 수집기가 돌고는 있지만 내용을 못 가져오는 문제(scripts/health.mjs). 한 시간 넘게 이어질 때만 알림
+      const ISSUE = { home: 'SBS 홈페이지에서 기사를 읽지 못하고 있어요', credit: '기사는 들어오는데 영상편집 크레딧을 읽지 못하고 있어요', yt: '유튜브를 읽지 못하고 있어요' };
+      const bad = Object.entries(j.issues || {}).filter(([k, t]) => ISSUE[k] && Date.now() - t > 3600e3);
+      $('#staleWarn').style.display = age > 3600e3 || bad.length ? 'block' : 'none';
       $('#staleWarn').textContent = `자동 수집이 ${Math.floor(age / 60000)}분째 멈춰 있어요 (마지막 ${fmtDate(updated)}). GitHub 실행이 멈췄거나 SBS 홈페이지 구조가 바뀌었을 수 있어요. 담당자에게 알려 주세요.`;
+      if (bad.length) $('#staleWarn').textContent = bad.map(([k, t]) => `${ISSUE[k]} (${fmtDate(t)}부터).`).join(' ') + ' 그 뒤 건수가 빠져 있을 수 있어요. 담당자에게 알려 주세요.';
       index = null;
       recompute(); renderAll();
       showDataStatus();
@@ -1165,7 +1182,7 @@ function startApp(DEF){
     for (const n of names){
       // 없는 탭이면 첫 탭이 대신 나오므로, 위쪽 작은 범위의 제목으로 연·월을 먼저 확인
       // (탭 전체를 받으면 구글이 숫자 칸의 제목 글자를 지우기도 함)
-      const re = new RegExp(`${y}년\\s*${m}월`);
+      const re = monthTitleRe(y, m);
       const head = await fetch(base + encodeURIComponent(n) + '&range=A1:AZ8');
       if (!head.ok) continue;
       const headOk = re.test(await head.text());
@@ -1186,7 +1203,7 @@ function startApp(DEF){
     const n = `스포츠 ${String(y).slice(2)}년 ${m}월 근무표`;
     const r = await fetch(base + encodeURIComponent(n)); if (!r.ok) return;
     const rows = parseCSV(await r.text());
-    if (!new RegExp(`${y}년\\s*${m}월\\s*스포츠`).test(rows.slice(0, 3).flat().join(' '))) return;
+    if (!monthTitleRe(y, m, '스포츠').test(rows.slice(0, 3).flat().join(' '))) return;
     const sp = parseSportsSchedule(rows, y, m); if (!sp) return;
     for (const [key, map] of Object.entries(sp.days)){
       const dst = main.days[key] = main.days[key] || {};
@@ -1205,6 +1222,9 @@ function startApp(DEF){
         const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
         try { const p = await fetchMonth(id, py, pm); if (p){ s.days = mergeScheduleDays(p.days, s.days); s.desks = { ...p.desks, ...s.desks }; } } catch (e){}
       }
+      s.ym = `${y}-${m}`;
+      // 다시 읽을 때 스포츠 탭만 잠깐 안 열리면 스포츠 근무가 사라지므로 앞서 읽은 것을 그대로 둠
+      if (sched && sched.ym === s.ym && sched.sports && !s.sports) throw new Error('스포츠 근무표가 응답하지 않았어요');
       sched = s;
       const today = s.days[todayKey()] || {};
       const working = Object.values(today).filter(x => WORKING.includes(x)).length;
@@ -1213,6 +1233,10 @@ function startApp(DEF){
       renderAll();
       showDataStatus();
     } catch (e){
+      if (sched && sched.days[todayKey()]){   // 오늘 근무가 있는 근무표를 이미 읽어 뒀으면 계속 씀
+        $('#sheetInfo').textContent = '근무표를 다시 읽지 못해 앞서 읽은 근무표를 쓰고 있어요: ' + e.message;
+        return;
+      }
       sched = null; schedMsg = '';
       $('#sheetInfo').textContent = '⚠ 근무표를 읽지 못했어요: ' + e.message + ' (시트가 링크 공유로 열려 있는지 확인하세요)';
     }
@@ -1831,14 +1855,15 @@ function startApp(DEF){
     }
   };
 
+  let missAll = false;   // '더 보기'를 눌렀으면 자동 갱신 뒤에도 펼친 채로
   function renderMiss(){
     const from = periodStart('d30', Date.now());
     const recent = items.filter(v => v.t >= from);
     const miss = recent.filter(v => !v.editors.length);
     $('#missList').innerHTML = miss.length
-      ? `<div class="hint" style="margin:0 0 6px">${miss.length}건 / 전체 ${recent.length}건</div>` + miss.slice(0, 20).map(itemHTML).join('') + (miss.length > 20 ? `<button class="btn ghost small" id="missMore" style="width:100%;margin:10px 0 6px">나머지 ${Math.min(miss.length, 100) - 20}건 더 보기</button>` : '')
+      ? `<div class="hint" style="margin:0 0 6px">${miss.length}건 / 전체 ${recent.length}건</div>` + miss.slice(0, missAll ? 100 : 20).map(itemHTML).join('') + (miss.length > 20 && !missAll ? `<button class="btn ghost small" id="missMore" style="width:100%;margin:10px 0 6px">나머지 ${Math.min(miss.length, 100) - 20}건 더 보기</button>` : '')
       : '<span style="color:var(--sub)">없음</span>';
-    const mm = $('#missMore'); if (mm) mm.onclick = () => { mm.insertAdjacentHTML('beforebegin', miss.slice(20, 100).map(itemHTML).join('')); mm.remove(); };
+    const mm = $('#missMore'); if (mm) mm.onclick = () => { missAll = true; mm.insertAdjacentHTML('beforebegin', miss.slice(20, 100).map(itemHTML).join('')); mm.remove(); };
     if (!roster.members.length){ $('#unknownNames').innerHTML = '<span style="color:var(--sub)">명단이 비어 있어 모든 이름을 집계 중입니다.</span>'; return; }
     const cnt = new Map();
     recent.forEach(v => v.editors.forEach(e => { if (!canon(e, roster)) cnt.set(e, (cnt.get(e) || 0) + 1); }));
@@ -1848,9 +1873,18 @@ function startApp(DEF){
       : '<span style="color:var(--sub)">없음</span>';
   }
 
+  // 자동 갱신으로 다시 그려도 펼쳐 둔 사람 줄은 그대로
+  function keepOpen(box, row, name, draw){
+    const open = new Set([...document.querySelectorAll(`${box} ${row}.open`)].map(el => el.querySelector(name)?.textContent));
+    draw();
+    if (open.size) document.querySelectorAll(`${box} ${row}`).forEach(el => {
+      if (!open.has(el.querySelector(name)?.textContent)) return;
+      el.classList.add('open'); if (el.hasAttribute('aria-expanded')) el.setAttribute('aria-expanded', 'true');
+    });
+  }
   function renderAll(){
-    renderStats();
-    if ($('#article').value.trim()) renderFit();
+    keepOpen('#statsList', '.track', '.who b', renderStats);
+    if ($('#article').value.trim()) keepOpen('#fitResult', '.row', '.name', renderFit);
     renderMiss();
     $('#dataInfo').textContent = items.length ? `기사 ${items.length}건 · 데이터 ${fmtDate(updated)} 기준` : '';
   }
@@ -2219,7 +2253,16 @@ function startApp(DEF){
 
   load();
   loadSchedule();
-  setInterval(() => { if (!document.hidden){ load(); } }, 10 * 60 * 1000);
+  // 켜 둔 보드도 최신으로: 데이터는 10분, 근무표는 30분마다. 날짜가 바뀌거나 오래 가려져 있다 돌아오면 바로
+  let schedAt = Date.now(), schedDay = todayKey(), dataAt = Date.now();
+  function freshen(){
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now - dataAt >= 10 * 60 * 1000){ dataAt = now; load(); }
+    if (now - schedAt >= 30 * 60 * 1000 || schedDay !== todayKey()){ schedAt = now; schedDay = todayKey(); loadSchedule(); }
+  }
+  setInterval(freshen, 60 * 1000);
+  document.addEventListener('visibilitychange', freshen);
 }
 
 /* ================= 점수표: 배정 엑셀 분류 ================= */

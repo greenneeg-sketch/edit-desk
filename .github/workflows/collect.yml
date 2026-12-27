@@ -63,7 +63,11 @@ jobs:
           done
           # 이미 대기 중이거나 도는 다른 실행이 있으면 사슬이 둘이 되지 않도록 건너뜀
           others=$(gh run list --workflow collect.yml --limit 20 --json databaseId,status,createdAt \
-            --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"in_progress\" or .status==\"pending\" or .status==\"waiting\") | select(($now - (.createdAt | fromdateiso8601)) <= 1200 or .status==\"in_progress\")] | length")
+            --jq "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status==\"queued\" or .status==\"in_progress\" or .status==\"pending\" or .status==\"waiting\") | select(($now - (.createdAt | fromdateiso8601)) <= 1200 or .status==\"in_progress\")] | length" || echo 0)   # 조회 실패면 없는 것으로 보고 요청
           if [ "$others" != "0" ]; then echo "다른 실행이 있어 건너뜀 ($others)"; exit 0; fi
-          gh workflow run collect.yml --ref main -f days=2 -f nap=13
-          echo "다음 실행 요청함"
+          # 요청이 한 번 실패해도 사슬이 끊기지 않게 최대 6번 다시 (12월 12일에 여기서 끊겨 6시간 멈춤)
+          for i in 1 2 3 4 5 6; do
+            if gh workflow run collect.yml --ref main -f days=2 -f nap=13; then echo "다음 실행 요청함"; exit 0; fi
+            echo "요청 실패 ${i}번째, 다시 시도"; sleep $(( i * 30 ))
+          done
+          echo "다음 실행을 요청하지 못함"; exit 1

@@ -2,6 +2,7 @@
 // 사용: DAYS=2 node scripts/collect.mjs   (DAYS = 오늘부터 며칠 전까지 다시 읽을지)
 import fs from 'node:fs/promises';
 import { ytUploads, mergeYt } from './yt.mjs';
+import { healthOf, trackIssues } from './health.mjs';
 
 const BASE = 'https://news.sbs.co.kr';
 const PROGRAMS = [
@@ -179,8 +180,8 @@ async function saveArchive(articles){
 }
 
 async function main(){
-  let db = {};
-  try { db = JSON.parse(await fs.readFile(FILE, 'utf8')).articles || {}; } catch {}
+  let db = {}, prev = {};
+  try { prev = JSON.parse(await fs.readFile(FILE, 'utf8')); db = prev.articles || {}; } catch {}
   const now = Date.now();
   const sinceMs = Math.floor((now + KST) / DAY) * DAY - KST - (DAYS - 1) * DAY;
 
@@ -207,14 +208,16 @@ async function main(){
   } catch (e){ console.warn('D리포트 목록 실패', e.message); }
 
   // 2) 새 기사 / 크레딧 없던 기사만 열어봄
-  let fetched = 0, added = 0;
+  let fetched = 0, added = 0, opened = 0, parsed = 0, yt = 'off';
   for (const [id, f] of found){
     const old = db[id];
     const progs = [...new Set([...(old ? old.progs : []), ...f.progs])];
     const needFetch = !old || (!old.editors.length && now - (old.chk || 0) > 3 * 3600e3 && now - old.t < RECHECK_HOURS * 3600e3);
     if (!needFetch){ old.progs = progs; continue; }
+    opened++;
     try {
       const a = await article(id); fetched++;
+      if (a.title && a.t) parsed++;
       if (!old) added++;
       db[id] = {
         id, t: a.t || (old && old.t) || now, title: a.title || f.title || '', cate: a.cate || f.cate || '',
@@ -226,7 +229,9 @@ async function main(){
   // 2-1) 유튜브 설명란 크레딧: 홈페이지에 없는 10시·12시 뉴스, 자막뉴스 등을 더함 (키가 있을 때만)
   if (process.env.YT_KEY){
     try {
+      yt = 'fail';
       const yts = await ytUploads(sinceMs - 12 * 3600e3);
+      if (yts.length) yt = 'ok';
       const r = mergeYt(db, yts);
       const lastCred = Math.max(0, ...yts.filter(y => y.editors.length).map(y => y.t));
       console.log(`유튜브 영상 ${yts.length} · 크레딧 있음 ${yts.filter(y => y.editors.length).length}(가장 최근 ${lastCred ? new Date(lastCred + KST).toISOString().slice(5, 16) : '-'}) · 홈페이지와 같은 것 ${r.matched} · 새로 더함 ${r.added}`);
@@ -241,7 +246,12 @@ async function main(){
   if (old.length){ await saveArchive(old); old.forEach(a => delete db[a.id]); }
   const list = Object.values(db).sort((a, b) => b.t - a.t);
   await fs.mkdir(new URL('../data/', import.meta.url), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify({ updated: now, articles: Object.fromEntries(list.map(a => [a.id, a])) }));
+  // 겉으로만 성공한 수집을 가려냄: 홈페이지를 못 읽었으면 '마지막 수집' 시각을 올리지 않음
+  const codes = healthOf({ now, listed: found.size, opened, parsed, articles: list, yt });
+  const issues = trackIssues(prev.issues, codes, now);
+  if (codes.length) console.warn('수집 이상', codes.join(','));
+  const updated = codes.includes('home') ? prev.updated || 0 : now;
+  await fs.writeFile(FILE, JSON.stringify({ updated, issues, articles: Object.fromEntries(list.map(a => [a.id, a])) }));
   const noCredit = list.filter(a => !a.editors.length).length;
   console.log(`목록 ${found.size}건 · 새 기사 ${added} · 기사 열람 ${fetched} · 요청 ${requests}회 · 저장 ${list.length}건 (크레딧 없음 ${noCredit})`);
 }
