@@ -1960,7 +1960,7 @@ function startApp(DEF){
           sheets.push([e.name, await e.async('arraybuffer')]);
       } else sheets.push([f.name, await f.arrayBuffer()]);
     }
-    const rows = [], bonus = []; let bad = 0, bonusFiles = 0;
+    const rows = [], bonus = [], skipped = []; let bad = 0, bonusFiles = 0;
     const year = +($('#scMonth').value || lastMonth()).slice(0, 4);
     for (const [fname, buf] of sheets){
       const wb = XLSX.read(buf, { type: 'array' });
@@ -1969,9 +1969,9 @@ function startApp(DEF){
       const got = parseAssignRows(aoa);
       if (got){ rows.push(...got.map(r => ({ ...r, f: fname }))); continue; }
       const bn = parseBonusRows(aoa, year);
-      if (bn){ bonus.push(...bn); bonusFiles++; } else bad++;
+      if (bn){ bonus.push(...bn); skipped.push(...bn.skipped); bonusFiles++; } else bad++;
     }
-    return { rows, bonus, bonusFiles, files: sheets.length - bonusFiles, bad };
+    return { rows, bonus, skipped, bonusFiles, files: sheets.length - bonusFiles, bad };
   }
   $('#scFile').onchange = async e => {
     const files = [...e.target.files]; e.target.value = '';
@@ -1982,7 +1982,7 @@ function startApp(DEF){
     if (!month){ $('#scMsg').textContent = '몇 월 자료인지 먼저 골라 주세요.'; return; }
     $('#scMsg').textContent = '파일을 읽는 중이에요.';
     try {
-      const { rows, bonus, bonusFiles, files: n, bad } = await readFiles(files);
+      const { rows, bonus, skipped, bonusFiles, files: n, bad } = await readFiles(files);
       let bonusMsg = '';
       if (bonusFiles){
         // 추가 점수는 적힌 날짜의 달로 나눠, 그 달의 추가 점수를 새 파일 내용으로 바꿈
@@ -1993,6 +1993,9 @@ function startApp(DEF){
         }
         const ms = Object.keys(byM).sort();
         bonusMsg = ms.length ? `추가 점수 ${bonus.length}건 저장(${ms.map(m => +m.slice(5) + '월').join('·')}). ` : '추가 점수 양식에 적힌 줄이 없어요. ';
+        if (skipped.length) bonusMsg += `⚠ ${skipped.length}줄은 빠졌어요: ${skipped.slice(0, 5).map(x => `${x.row}번째 줄(${x.why})`).join(', ')}${skipped.length > 5 ? ' 등' : ''}. 괄호 안의 칸이 비었거나 잘못 적혔으니 고쳐서 다시 넣어 주세요. `;
+        const strange = [...new Set(bonus.map(b => b.name).filter(n => !canon(n, roster)))];
+        if (strange.length) bonusMsg += `명단에 없는 이름: ${strange.slice(0, 5).join(', ')}. `;
         if (!rows.length){ $('#scMsg').textContent = bonusMsg + (bad ? `읽지 못한 파일 ${bad}개는 건너뛰었어요.` : ''); if (ms.length) scSel = new Set(ms); await renderScore(true); return; }
       }
       if (!rows.length){ $('#scMsg').textContent = '편집기자·제목 열이 있는 배정 엑셀이나 추가 점수 양식을 찾지 못했어요.'; return; }
@@ -2004,7 +2007,7 @@ function startApp(DEF){
       const fd = guessFileDays(uniq, month); uniq.forEach(r => { if (fd[r.f] !== undefined) r.d = fd[r.f]; });
       const keepBonus = (await IDB.get(month) || {}).bonus || [];
       await IDB.put(month, { month, rows: uniq, files: n, saved: Date.now(), bonus: keepBonus });
-      scData[month] = { month, rows: uniq, files: n, bonus: keepBonus };
+      scData[month] = { month, rows: uniq, files: n, saved: Date.now(), bonus: keepBonus };
       $('#scMsg').textContent = bonusMsg + `${month.replace('-', '년 ')}월: 파일 ${n}개, ${uniq.length.toLocaleString()}줄 저장했어요.` + (rows.length - uniq.length ? ` 겹친 ${rows.length - uniq.length}줄은 하나로 셌어요.` : '') + (bad ? ` 배정표가 아닌 파일 ${bad}개는 건너뛰었어요.` : '');
       scSel = new Set([month]);
       await renderScore(true);
@@ -2021,7 +2024,11 @@ function startApp(DEF){
     try {
       if (reload || !scMonths.length){
         scMonths = ((await IDB.keys()) || []).map(String).sort();
-        for (const m of scMonths) if (!scData[m]) scData[m] = await IDB.get(m);
+        for (const m of scMonths) if (!scData[m]){
+          const d = scData[m] = await IDB.get(m);
+          // 전에 넣은 달도 지금 규칙으로 날짜를 다시 정함
+          if (d && d.rows && d.rows.length){ const fd = guessFileDays(d.rows, m); d.rows.forEach(r => { if (fd[r.f] !== undefined) r.d = fd[r.f]; }); }
+        }
       }
     } catch (err){ $('#scBody').innerHTML = `<div class="empty">이 브라우저에서 저장 공간을 쓸 수 없어요 (${esc(err.message)}).</div>`; return; }
     if (!scSel || ![...scSel].every(m => scMonths.includes(m))){
@@ -2047,30 +2054,16 @@ function startApp(DEF){
     }
   }
 
-  // 재송: 말머리가 [아리]처럼 정해 둔 것이면서, 같은 날·전날에 제목이 비슷한 다른 리포트(8리·나리 등)가 있으면 0.1점
+  // 재송(findResends) 설정: 말머리·비슷함 기준·점수
   function resendTags(){ return (LS.get('score_resend', '') || '아리').split(',').map(x => nzT(x)).filter(Boolean); }
   function resendThr(){ return +(LS.get('score_thr', '') || 0.5); }
   function resendPts(){ return +(LS.get('score_resend_pts', '') || 0.1); }
   var resendCache = new Map();
   function resendMap(m){
     const d = scData[m]; if (!d) return new Map();
-    const tagsR = resendTags(), thr = resendThr(), key = m + '|' + tagsR.join(',') + '|' + thr + '|' + d.rows.length;
+    const tagsR = resendTags(), thr = resendThr(), key = m + '|' + tagsR.join(',') + '|' + thr + '|' + d.rows.length + '|' + (d.saved || '');
     if (resendCache.has(key)) return resendCache.get(key);
-    const isRes = r => headTags(r.title).some(t => tagsR.some(x => t.endsWith(x)));
-    const isRep = r => headTags(r.title).some(t => /리$/.test(t) && !tagsR.some(x => t.endsWith(x)));
-    const reps = d.rows.filter(r => r.ed && !r.cancel && isRep(r)).map(r => ({ r, d: r.d, f: r.f, bg: bigrams(titleCore(r.title)) }));
-    const out = new Map();
-    for (const r of d.rows){
-      if (!r.ed || r.cancel || !isRes(r)) continue;
-      const bg = bigrams(titleCore(r.title)); let best = 0, src = null;
-      for (const c of reps){
-        if (c.r === r) continue;
-        const near = (r.d !== undefined && c.d !== undefined) ? (c.d === r.d || c.d === r.d - 1) : (r.f && c.f ? r.f === c.f : true);
-        if (!near) continue;
-        const v = diceSim(bg, c.bg); if (v > best){ best = v; src = c.r; }
-      }
-      if (best >= thr) out.set(r, { sim: best, src });
-    }
+    const out = findResends(d.rows, { tags: tagsR, thr, who: n => canon(n, roster) || n });
     resendCache.set(key, out);
     return out;
   }
@@ -2322,10 +2315,12 @@ function parseScoreRules(txt){
   }
   return out;
 }
+// 기사 제목에도 흔히 나오는 말(싱크홀, 필러 시술, 대출 연장…). [8리]·[8단]처럼 리포트·단신 말머리가 있으면 이 말로는 판단하지 않음
+const LOOSE_WORDS = ['싱크', '밤사이', '필러', '타이틀', '출연', '중계'];
 function classifyItem(title, rules){
-  const t = nzT(title), tags = headTags(title);
+  const t = nzT(title), tags = headTags(title), news = tags.some(x => /(리|단독|단|단신)$/.test(x));
   for (const r of rules) for (const m of r.ms){
-    if (m.tag ? tags.some(x => m.re.test(x)) : t.includes(m.s)) return { pts: r.pts, name: r.name, hit: m.src };
+    if (m.tag ? tags.some(x => m.re.test(x)) : t.includes(m.s) && !(news && LOOSE_WORDS.includes(m.s))) return { pts: r.pts, name: r.name, hit: m.src };
   }
   return null;
 }
@@ -2333,7 +2328,31 @@ function classifyItem(title, rules){
 function titleCore(t){ return String(t || '').replace(/【/g, '[').replace(/\[[^\]]*\]?/g, ' ').replace(/\((?:ok|OK|Ok|oK)[^)]*\)|\bok\d*\b/gi, ' ').replace(/[^가-힣A-Za-z0-9]/g, ''); }
 function bigrams(s){ const m = new Map(); for (let i = 0; i < s.length - 1; i++){ const k = s.slice(i, i + 2); m.set(k, (m.get(k) || 0) + 1); } return m; }
 function diceSim(A, B){ let x = 0, n = 0; for (const [k, v] of A){ x += Math.min(v, B.get(k) || 0); n += v; } for (const v of B.values()) n += v; return n ? 2 * x / n : 0; }
-// 파일마다 며칠 자료인지: 제목 속 날짜(11/27, 1126 기자오디오, 11월 27일)로 투표, 없으면 "data (N)" 번호 순서로 채움
+// 재송: 말머리가 [아리]처럼 정해 둔 것이면서, 같은 날·전날에 제목이 비슷한 다른 리포트(8리·나리 등)가 있는 것 → Map(줄 → {sim, src})
+// 원래 리포트는 먼저 의뢰된 것만. 새벽에 새로 만든 아리를 나중에 다른 사람이 8리·10리로 다시 만들면 아리가 원본이라 깎지 않음.
+// 같은 사람이 아리를 7리로 다시 낸 것은 한 번 만든 일이라 아리 쪽을 재송으로 봄(합쳐 1.1점)
+function findResends(rows, { tags, thr, who }){
+  const isRes = r => headTags(r.title).some(t => tags.some(x => t.endsWith(x)));
+  const isRep = r => headTags(r.title).some(t => /리$/.test(t) && !tags.some(x => t.endsWith(x)));
+  const at = r => { const m = String(r.req || '').match(/(\d{1,2}):(\d{2})/); return m ? (r.d || 0) * 1440 + +m[1] * 60 + +m[2] : null; };
+  const reps = rows.filter(r => r.ed && !r.cancel && isRep(r)).map(r => ({ r, d: r.d, f: r.f, at: at(r), bg: bigrams(titleCore(r.title)) }));
+  const out = new Map();
+  for (const r of rows){
+    if (!r.ed || r.cancel || !isRes(r)) continue;
+    const bg = bigrams(titleCore(r.title)), t = at(r); let best = 0, src = null;
+    for (const c of reps){
+      if (c.r === r) continue;
+      const near = (r.d !== undefined && c.d !== undefined) ? (c.d === r.d || c.d === r.d - 1) : (r.f && c.f ? r.f === c.f : true);
+      if (!near) continue;
+      if (c.at !== null && t !== null && c.at >= t && who(c.r.ed) !== who(r.ed)) continue;
+      const v = diceSim(bg, c.bg); if (v > best){ best = v; src = c.r; }
+    }
+    if (best >= thr) out.set(r, { sim: best, src });
+  }
+  return out;
+}
+// 파일마다 며칠 자료인지: 제목 속 날짜(11/27, 1126 기자오디오, 11월 27일)로 투표. 두 번 넘게 나온 날짜가 뚜렷하면 그대로 믿고,
+// 그렇지 않은 파일만 "data (N)" 번호 순서로 채움 (받은 순서가 뒤섞여도 날짜가 틀어지지 않게)
 function guessFileDays(rows, month){
   const mm = +month.slice(5), vote = {};
   const add = (f, mo, d) => { if (+mo !== mm || d < 1 || d > 31) return; const v = vote[f] = vote[f] || {}; v[d] = (v[d] || 0) + 1; };
@@ -2342,17 +2361,19 @@ function guessFileDays(rows, month){
     if ((m = t.match(/(?:20\d\d)?(\d{2})(\d{2})\s*기자\s*오디오/))) add(r.f, m[1], +m[2]);
     else if ((m = t.match(/(?:^|[^\d])(\d{1,2})\/(\d{1,2})\s*[\(（]/)) || (m = t.match(/[\(（](\d{1,2})\/(\d{1,2})[\)）]/)) || (m = t.match(/(\d{1,2})월\s?(\d{1,2})일/))) add(r.f, m[1], +m[2]);
   }
-  const day = {};
-  for (const [f, v] of Object.entries(vote)){ const best = Object.entries(v).sort((a, b) => b[1] - a[1])[0]; if (best) day[f] = +best[0]; }
+  const day = {}, sure = new Set();
+  for (const [f, v] of Object.entries(vote)){ const s = Object.entries(v).sort((a, b) => b[1] - a[1]); if (!s.length) continue;
+    day[f] = +s[0][0]; if (s[0][1] >= 2 && s[0][1] > (s[1] ? s[1][1] : 0)) sure.add(f); }
   const num = f => { const m = String(f).match(/\((\d+)\)\.\w+$/); return m ? +m[1] : null; };
   const pairs = Object.entries(day).map(([f, d]) => [num(f), d]).filter(x => x[0] !== null);
   if (pairs.length >= 3){
     const sign = pairs.filter(([n, d]) => pairs.some(([n2, d2]) => n2 !== n && Math.sign(d2 - d) === Math.sign(n2 - n))).length >= pairs.length / 2 ? 1 : -1;
     const offs = {}; pairs.forEach(([n, d]) => { const o = d - sign * n; offs[o] = (offs[o] || 0) + 1; });
-    const off = +Object.entries(offs).sort((a, b) => b[1] - a[1])[0][0];
+    const [offKey, agree] = Object.entries(offs).sort((a, b) => b[1] - a[1])[0], off = +offKey;
+    if (agree < pairs.length * 0.6) return day;   // 번호가 날짜 순서와 안 맞으면(뒤섞여 받음) 번호는 쓰지 않음
     for (const r of rows){ if (day[r.f] === undefined && num(r.f) !== null){ const d = off + sign * num(r.f); if (d >= 1 && d <= 31) day[r.f] = d; } }
-    // 투표가 번호 순서와 어긋나면 번호 쪽을 믿음 (한두 건 섞인 날짜)
-    for (const f of Object.keys(day)) if (num(f) !== null){ const d = off + sign * num(f); if (d >= 1 && d <= 31) day[f] = d; }
+    // 제목 날짜가 뚜렷하지 않은 파일만 번호 쪽을 믿음 (예고 날짜 한 건만 적힌 경우 등)
+    for (const f of Object.keys(day)) if (!sure.has(f) && num(f) !== null){ const d = off + sign * num(f); if (d >= 1 && d <= 31) day[f] = d; }
   }
   return day;
 }
@@ -2371,13 +2392,17 @@ function parseBonusRows(rows, year){
     if (m) return `${year}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
     return '';
   };
-  const out = [];
-  for (const r of rows.slice(hi + 1)){
-    if (!r) continue;
-    const date = toDate(g(r, 'date')), name = g(r, 'name').replace(/\s+/g, ''), pts = parseFloat(g(r, 'pts'));
-    if (!date || !name || !isFinite(pts)) continue;
+  const realDate = d => { const [y, m, n] = d.split('-').map(Number), x = new Date(Date.UTC(y, m - 1, n)); return x.getUTCMonth() === m - 1 && x.getUTCDate() === n; };
+  // skipped: 뭔가 적혀 있는데 날짜·이름·점수가 비었거나 잘못돼 빠진 줄 [{row: 엑셀 줄 번호, why}]
+  const out = []; out.skipped = [];
+  rows.slice(hi + 1).forEach((r, i) => {
+    if (!r) return;
+    const date = toDate(g(r, 'date')), name = g(r, 'name').replace(/\s+/g, ''), pts = parseFloat(g(r, 'pts').replace(/^([+-]?\d*),(\d)/, '$1.$2'));
+    if (!name && !g(r, 'pts') && !g(r, 'why')) return;   // 빈 줄(날짜만 미리 적어 둔 줄도)
+    const why = !date || !realDate(date) ? '날짜' : !name ? '이름' : !isFinite(pts) ? '점수' : '';
+    if (why){ out.skipped.push({ row: hi + 2 + i, why }); return; }
     out.push({ date, name, pts, why: g(r, 'why'), title: g(r, 'title'), by: g(r, 'by') });
-  }
+  });
   return out;
 }
 // 배정 엑셀 한 장(행 배열) → 기록. 머리줄에서 열 위치를 찾음
