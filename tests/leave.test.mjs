@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const a = html.indexOf('/* ================= 휴가: 근무표 칸 색 읽기'), b = html.indexOf('/* ================= 비밀번호 잠금', a);
 const L = { console };
-vm.runInNewContext(html.slice(a, b) + ';Object.assign(this,{leaveTab,leavePick,leaveKind,leaveItems,dayRanges,xlsxStrings,xlsxPalette,xlsxGrid})', L);
+vm.runInNewContext(html.slice(a, b) + ';Object.assign(this,{leaveTab,leavePick,leaveKind,leaveItems,leaveMerge,dayRanges,xlsxStrings,xlsxPalette,xlsxGrid})', L);
 const J = x => JSON.parse(JSON.stringify(x));
 
 test('탭 고르기: 2027년부터, 반영본 우선, 스포츠·인제스트 제외, 01월도 인식', () => {
@@ -37,4 +37,15 @@ test('엑셀 XML: 글자·채우기 색·글자색(테마 포함)', () => {
   const g = L.xlsxGrid('<row r="2"><c r="B2" s="1" t="s"><v>0</v></c><c r="C2" s="2"/><c r="AA2"><v>7</v></c></row><row r="99"><c r="A99"><v>1</v></c></row>', L.xlsxStrings('<si><r><t>가</t></r><r><t xml:space="preserve">가가</t></r></si>'), pal);
   assert.equal(g.length, 2); assert.equal(g[1][1].v, '가가가'); assert.equal(L.leaveKind(g[1][1].fill, g[1][1].font), '연차');
   assert.equal(L.leaveKind(g[1][2].fill, g[1][2].font), '재량'); assert.equal(g[1][26].v, '7');
+});
+test('기본값과 기기 자료 합치기: 나중에 읽은 쪽, 4월부터는 기기 자료, 2027년 전은 버림', () => {
+  const base = { saved: 100, months: { '2027-01': { tab: 'ㄱ', items: [[4, '가가가', 'OFF']] }, '2027-02': { tab: 'ㄴ', items: [] } } };
+  const r = J(L.leaveMerge(base, { '2026-12': { saved: 999 }, '2027-01': { saved: 50, src: 'web' }, '2027-02': { saved: 200, src: 'web' }, '2027-04': { saved: 1, src: 'web' } }));
+  assert.deepEqual(Object.keys(r).sort(), ['2027-01', '2027-02', '2027-04']);
+  assert.equal(r['2027-01'].src, 'base'); assert.deepEqual(r['2027-01'].items, [{ d: 4, name: '가가가', kind: 'OFF' }]); assert.equal(r['2027-02'].src, 'web');
+  assert.deepEqual(J(L.leaveMerge(null, {})), {});
+});
+test('기본값은 암호문만 담음', () => {
+  const E = JSON.parse(html.match(/const LEAVE_BASE = (\{.*?\});/)[1]);
+  assert.deepEqual(Object.keys(E).sort(), ['ct', 'iter', 'iv', 'salt']); assert.ok(E.iter >= 600000);
 });
