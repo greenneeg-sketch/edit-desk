@@ -49,3 +49,16 @@ test('기본값은 암호문만 담음', () => {
   const E = JSON.parse(html.match(/const LEAVE_BASE = (\{.*?\});/)[1]);
   assert.deepEqual(Object.keys(E).sort(), ['ct', 'iter', 'iv', 'salt']); assert.ok(E.iter >= 600000);
 });
+test('쉬는 주말·공휴일: 근무·데스크에 없으면 휴무, 잠깐 나온 이름은 뺌, 야근 다음 날 표시', () => {
+  const n = 31, G = [[c('제목')], [c(''), c('요 일'), c('[일근]'), c('[야근]'), c('휴가 / OFF'), c('교육/파견'), c('데스크')]];
+  for (let d = 1; d <= n; d++){
+    const w = WD[new Date(Date.UTC(2027, 0, d)).getUTCDay()], red = '토일'.includes(w) || d === 1;
+    // 1일(금) 공휴일. 2일(토) 나나나 근무, 3일(일) 가가가 데스크, 8일(금) 야근 다다다 → 9일(토) 쉼
+    G.push([c(String(d)), c(w, d === 1 ? 'b4c6e7' : undefined), c(d === 2 ? '나나나(9시)' : red ? '' : '가가가'), c(d === 8 ? '다다다' : d === 1 ? '하루만' : ''), c(red ? (d === 1 ? '나나나' : '') : '나나나', d === 1 ? 'b4c6e7' : undefined), c(!red && d !== 8 ? '다다다' : ''), c(d === 3 ? '가가가' : '')]);
+  }
+  const it = J(L.leaveItems(G, 2027, 1)), red = x => it.filter(i => i.name === x && i.kind === '공휴').map(i => i.d);
+  assert.deepEqual(red('가가가'), [1, 2, 9, 10, 16, 17, 23, 24, 30, 31]);
+  assert.deepEqual(red('나나나'), [1, 3, 9, 10, 16, 17, 23, 24, 30, 31]);
+  assert.deepEqual(red('하루만'), []);
+  assert.deepEqual(it.filter(i => i.night), [{ d: 9, name: '다다다', kind: '공휴', night: 1 }]);
+});
