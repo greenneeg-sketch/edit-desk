@@ -235,7 +235,7 @@
   .lv-a{color:#8FD07A}.lv-z{color:var(--faint)}
   .lv-key{white-space:nowrap;margin-right:6px}
   .lv-c{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:#fff}
-  .lv-연차{background:#C5E0B3}.lv-공휴{background:#B4C6E7}.lv-기타{background:#F4CCCC}.lv-재량{background:#fff;box-shadow:inset 0 0 0 3px #3D6BFF}
+  .lv-연차{background:#C5E0B3}.lv-공휴{background:#B4C6E7}.lv-자율{background:#EAD1DC}.lv-기타{background:#F6B26B}.lv-재량{background:#fff;box-shadow:inset 0 0 0 3px #3D6BFF}
   .ytable th{position:sticky;top:0;background:var(--panel);text-align:right;font-size:12px;color:var(--sub);font-weight:700;padding:8px 6px;border-bottom:1px solid var(--line-2);cursor:pointer;white-space:nowrap}
   .ytable th:first-child,.ytable td:first-child{text-align:left}
   .ytable td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -2099,7 +2099,7 @@ function startApp(DEF){
         ${rows.map(r => `<tr data-n="${esc(r.name)}"><td><button class="lv-n" aria-expanded="${lvOpen.has(r.name)}">${esc(r.name)}</button></td>${kinds.map(([k]) => `<td class="${k === '연차' ? 'lv-a big' : k === 'OFF' ? 'big' : ''}">${r[k] || 0}</td>`).join('')}<td>${r.tot}</td>${have.map(m => `<td class="m">${cell(r.mon[m])}</td>`).join('')}</tr>${lvOpen.has(r.name) ? detail(r) : ''}`).join('')}
         <tr class="sum"><td>합계</td>${kinds.map(([k]) => `<td>${sum(k)}</td>`).join('')}<td>${sum('tot')}</td>${have.map(m => `<td class="m">${cell({ '연차': rows.reduce((s, r) => s + ((r.mon[m] || {})['연차'] || 0), 0), OFF: rows.reduce((s, r) => s + ((r.mon[m] || {}).OFF || 0), 0) })}</td>`).join('')}</tr>
         </tbody></table></div>
-        <div class="hint" style="margin-top:10px">근무표 휴가 칸의 색으로 세요. <span class="lv-key"><i class="lv-c lv-OFF"></i>흰색 OFF</span> <span class="lv-key"><i class="lv-c lv-연차"></i>초록 연차</span> <span class="lv-key"><i class="lv-c lv-공휴"></i>파랑 공휴일</span> <span class="lv-key"><i class="lv-c lv-재량"></i>파란 글씨 부서 재량</span> <span class="lv-key"><i class="lv-c lv-기타"></i>분홍 칸</span></div>
+        <div class="hint" style="margin-top:10px">근무표 휴가 칸의 색으로 세요. ${kinds.map(([k, l]) => `<span class="lv-key"><i class="lv-c lv-${k}"></i>${{ OFF: '흰색 ', '연차': '초록 ', '공휴': '파랑 ', '재량': '파란 글씨 ', '자율': '보라·분홍 ' }[k] || ''}${l}</span>`).join(' ')}</div>
         <div class="hint">쓴 탭: ${have.map(m => esc(lvData[`${lvYear}-${String(m).padStart(2, '0')}`].tab)).join(', ')}</div>
       </div>`;
     const sortBy = t => { const k = t.dataset.k; lvSort = { k, dir: lvSort.k === k ? -lvSort.dir : k === 'name' ? 1 : -1 }; renderLeaveBody(); };
@@ -2608,8 +2608,8 @@ function parseAssignRows(rows){
 }
 
 /* ================= 휴가: 근무표 칸 색 읽기 ================= */
-// 근무표 '휴가 / OFF' 칸은 글자가 아니라 색으로 종류를 나눔: 흰색 OFF, 초록 연차, 파랑 공휴일, 파란 글씨 부서 재량 휴무, 분홍은 뜻을 아직 모름
-const LEAVE_KINDS = [['연차', '연차'], ['OFF', 'OFF'], ['공휴', '공휴일'], ['재량', '부서 재량'], ['기타', '분홍 칸']];
+// 근무표 '휴가 / OFF' 칸은 글자가 아니라 색으로 종류를 나눔: 흰색 OFF, 초록 연차, 파랑 공휴일, 파란 글씨 부서 재량 휴무, 보라·분홍 바탕 자율휴가('부서 재량 휴무' 탭의 설명). 2027년 1~3월엔 자율휴가가 없음
+const LEAVE_KINDS = [['연차', '연차'], ['OFF', 'OFF'], ['공휴', '공휴일'], ['재량', '부서 재량'], ['자율', '자율휴가'], ['기타', '모르는 색']];
 const LEAVE_FROM = 2027;   // 휴가 탭은 2027년부터
 // 달 근무표 탭 이름 → {ym, rank}. "26년 2월 근무표_설 반영"처럼 반영본이 따로 있으면 그쪽(rank 1)을 씀. 스포츠·인제스트 탭은 제외
 function leaveTab(name){
@@ -2637,7 +2637,7 @@ function leaveKind(fill, font){
   const [r, g, b] = c; if (Math.max(r, g, b) - Math.min(r, g, b) < 12) return 'OFF';   // 흰색·회색
   if (g >= r && g >= b) return '연차';
   if (b >= r && b >= g) return '공휴';
-  return '기타';
+  return b >= g ? '자율' : '기타';   // 보라·분홍 / 주황·노랑
 }
 // 표(줄마다 [{v, fill, font}])에서 그 달의 휴가 칸만 → [{d, name, kind}]. 형식이 다르면 null
 function leaveItems(grid, y, m){

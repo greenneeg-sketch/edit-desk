@@ -14,7 +14,7 @@ test('탭 고르기: 2027년부터, 반영본 우선, 스포츠·인제스트 �
   assert.deepEqual(J(t.map(x => [x.ym, x.name])), [['2027-01', '27년 01월 근무표'], ['2027-02', '27년 2월 근무표_설 반영'], ['2027-03', '27년 3월 근무표 사본'], ['2027-09', '27년 9월 근무표 (추석 반영)']]);
 });
 test('색 → 종류', () => {
-  for (const [f, k] of [[null, 'OFF'], ['#ffffff', 'OFF'], ['f3f3f3', 'OFF'], ['FFC5E0B3', '연차'], ['b6d7a8', '연차'], ['b4c6e7', '공휴'], ['f4cccc', '기타'], ['ead1dc', '기타']]) assert.equal(L.leaveKind(f, '#000000'), k, String(f));
+  for (const [f, k] of [[null, 'OFF'], ['#ffffff', 'OFF'], ['f3f3f3', 'OFF'], ['FFC5E0B3', '연차'], ['b6d7a8', '연차'], ['b4c6e7', '공휴'], ['f4cccc', '자율'], ['ead1dc', '자율'], ['f6b26b', '기타']]) assert.equal(L.leaveKind(f, '#000000'), k, String(f));
   assert.equal(L.leaveKind('#ffffff', '#0000ff'), '재량'); assert.equal(L.leaveKind('ead1dc', '1155CC'), '재량');
 });
 const WD = '일월화수목금토', c = (v, fill, font) => ({ v, fill, font });
