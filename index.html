@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>편집 배정 보드</title>
+<title>편집 데스크 보드</title>
 <meta name="theme-color" content="#1C1E22">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="편집 배정">
+<meta name="apple-mobile-web-app-title" content="편집 데스크">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="manifest" href="manifest.json">
@@ -269,7 +269,7 @@
 <div id="lock" style="display:none">
   <div class="lockbox">
     <div class="lane" aria-hidden="true"><i class="clip" style="width:18%;background:#338CED"></i><i class="clip" style="width:11%;background:#D28E05"></i><i class="clip re" style="width:9%;background:#D28E05"></i><i class="clip" style="width:22%;background:#00A888"></i><i class="clip" style="width:14%;background:#E76624"></i></div>
-    <h2>편집 배정 보드</h2>
+    <h2>편집 데스크 보드</h2>
     <div class="hint" style="margin:0 0 16px">영상편집팀 비밀번호를 입력하세요. 이 기기에서는 다음부터 바로 열려요.</div>
     <label for="pw" style="margin-top:0">비밀번호</label>
     <input id="pw" type="password" autocomplete="current-password">
@@ -280,7 +280,7 @@
 <header>
  <div class="hwrap">
   <div class="top">
-    <h1>편집 배정 보드</h1>
+    <h1>편집 데스크 보드</h1>
     <a class="btn small ghost" id="guideBtn" href="guide.html" style="text-decoration:none;display:inline-flex;align-items:center">설명서</a>
     <button class="btn small ghost" id="syncBtn" title="자동 수집된 최신 데이터를 다시 불러와요">다시 불러오기</button>
   </div>
@@ -1128,7 +1128,7 @@ function startApp(DEF){
     if (!payload.r.trim() && !payload.s){ status('명단이나 근무표 주소를 먼저 저장하세요.'); return; }
     const url = location.origin + location.pathname + '#d=' + b64enc(JSON.stringify(payload));
     if (navigator.share){
-      try { await navigator.share({ title: '편집 배정 보드', url }); return; }
+      try { await navigator.share({ title: '편집 데스크 보드', url }); return; }
       catch (e){ if (e.name === 'AbortError') return; }
     }
     try { await navigator.clipboard.writeText(url); status('공유 링크를 복사했어요.'); }

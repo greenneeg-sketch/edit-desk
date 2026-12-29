@@ -1,6 +1,6 @@
 {
-  "name": "편집 배정 보드",
-  "short_name": "편집 배정",
+  "name": "편집 데스크 보드",
+  "short_name": "편집 데스크",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#1C1E22",
