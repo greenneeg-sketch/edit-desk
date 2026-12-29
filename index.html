@@ -418,11 +418,11 @@
   <section id="tab-leave">
     <div class="card" style="padding:14px">
       <h2 style="font-size:16px;font-weight:800;margin:0 0 4px">휴가 현황</h2>
-      <div class="hint" style="margin:0 0 10px">근무표 휴가 칸의 색을 읽어 연차와 OFF를 세요. 2027년부터 세고, 보이는 달은 자동으로 읽어요. 숨긴 달은 구글 시트에서 파일 → 다운로드 → Microsoft Excel(.xlsx)로 받은 파일을 한 번 넣으면 채워져요. 자료는 이 기기에만 저장돼요.</div>
+      <div class="hint" style="margin:0 0 10px">근무표 휴가 칸의 색을 읽어 연차와 OFF를 세요. 2027년부터 세고, 보이는 달은 자동으로 읽어요. 숨긴 달은 구글 시트에서 파일 → 다운로드 → Microsoft Excel(.xlsx)로 받은 파일을 넣으면 채워져요(여러 개를 한꺼번에 골라도 돼요). 자료는 이 기기에만 저장돼요.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <button class="btn" id="lvReload">근무표 다시 읽기</button>
         <label class="btn ghost" for="lvFile" style="margin:0;display:inline-flex;align-items:center">근무표 엑셀 넣기</label>
-        <input type="file" id="lvFile" accept=".xlsx" hidden>
+        <input type="file" id="lvFile" accept=".xlsx" multiple hidden>
       </div>
       <div class="hint" id="lvMsg" role="status"></div>
       <div class="seg primary" id="lvYears" style="margin-top:10px"></div>
@@ -2107,9 +2107,12 @@ function startApp(DEF){
   }
   $('#lvReload').onclick = lvRefresh;
   $('#lvFile').onchange = async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
     lvStat('엑셀을 읽는 중이에요.');
-    try { lvDone(await lvReadFile(f), '엑셀에서'); } catch (err){ lvStat('엑셀을 읽지 못했어요: ' + err.message); }
+    const r = { ok: [], fail: [] }, bad = [];
+    for (const f of fs) try { const x = await lvReadFile(f); r.ok.push(...x.ok); r.fail.push(...x.fail); } catch (err){ bad.push(`${f.name}: ${err.message}`); }
+    r.ok = [...new Set(r.ok)].sort(); lvDone(r, '엑셀에서');
+    if (bad.length) lvStat($('#lvMsg').textContent + ' 읽지 못한 파일: ' + bad.join(' / '));
     renderLeaveBody();
   };
 
