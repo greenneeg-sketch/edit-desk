@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const a = html.indexOf('/* ================= 휴가: 근무표 칸 색 읽기'), b = html.indexOf('/* ================= 비밀번호 잠금', a);
 const L = { console };
-vm.runInNewContext(html.slice(a, b) + ';Object.assign(this,{leaveTab,leavePick,leaveKind,leaveItems,leaveMerge,dayRanges,xlsxStrings,xlsxPalette,xlsxGrid})', L);
+vm.runInNewContext(html.slice(a, b) + ';Object.assign(this,{leaveTab,leavePick,leaveKind,leaveItems,leaveMerge,leaveFirst,dayRanges,xlsxStrings,xlsxPalette,xlsxGrid})', L);
 const J = x => JSON.parse(JSON.stringify(x));
 
 test('탭 고르기: 2027년부터, 반영본 우선, 스포츠·인제스트 제외, 01월도 인식', () => {
@@ -49,7 +49,7 @@ test('기본값은 암호문만 담음', () => {
   const E = JSON.parse(html.match(/const LEAVE_BASE = (\{.*?\});/)[1]);
   assert.deepEqual(Object.keys(E).sort(), ['ct', 'iter', 'iv', 'salt']); assert.ok(E.iter >= 600000);
 });
-test('쉬는 주말·공휴일: 근무·데스크에 없으면 휴무, 잠깐 나온 이름은 뺌, 야근 다음 날 표시', () => {
+test('쉬는 주말·공휴일: 근무·데스크에 없으면 휴무, 잠깐 나온 이름은 뺌, 야근 다음 날도 뺌', () => {
   const n = 31, G = [[c('제목')], [c(''), c('요 일'), c('[일근]'), c('[야근]'), c('휴가 / OFF'), c('교육/파견'), c('데스크')]];
   for (let d = 1; d <= n; d++){
     const w = WD[new Date(Date.UTC(2027, 0, d)).getUTCDay()], red = '토일'.includes(w) || d === 1;
@@ -60,5 +60,9 @@ test('쉬는 주말·공휴일: 근무·데스크에 없으면 휴무, 잠깐 �
   assert.deepEqual(red('가가가'), [1, 2, 9, 10, 16, 17, 23, 24, 30, 31]);
   assert.deepEqual(red('나나나'), [1, 3, 9, 10, 16, 17, 23, 24, 30, 31]);
   assert.deepEqual(red('하루만'), []);
-  assert.deepEqual(it.filter(i => i.night), [{ d: 9, name: '다다다', kind: '공휴', night: 1 }]);
+  assert.deepEqual(red('다다다'), [1, 2, 3, 10, 16, 17, 23, 24, 30, 31]);   // 8일 야근 → 9일 뺌
+  // 1일은 전달 마지막 날 야근자를 뺌. 근무표에 직접 적힌 휴무(나나나)는 그대로
+  const f = J(L.leaveFirst(L.leaveItems(G, 2027, 1), ['가가가', '나나나'])).filter(i => i.d === 1).map(i => i.name).sort();
+  assert.deepEqual(f, ['나나나', '다다다']);
+  G[G.length - 1][3] = c('가가가'); assert.deepEqual(J(L.leaveItems(G, 2027, 1).last), ['가가가']);
 });
