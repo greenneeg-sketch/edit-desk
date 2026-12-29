@@ -220,6 +220,22 @@
   .dgrid td:first-child,.dgrid th:first-child{position:sticky;left:0;background:var(--panel);text-align:left;padding:4px 8px;font-weight:700;font-size:13px;min-width:56px;z-index:1}
   .dgrid td:last-child,.dgrid th:last-child{min-width:44px}
   .dgrid tr.sum td{background:var(--panel-2);font-weight:700}
+  .lv-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px}
+  .lvt{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+  .lvt th,.lvt td{padding:7px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+  .lvt th{font-size:12px;color:var(--sub);font-weight:700;cursor:pointer}
+  .lvt th.m{cursor:default}.lvt th[aria-sort]{color:var(--text)}
+  .lvt th:first-child,.lvt tr:not(.lv-d) td:first-child{position:sticky;left:0;background:var(--panel);text-align:left;z-index:1}
+  .lvt td.big{font-size:16px;font-weight:800}.lvt td.m{font-size:13px}
+  .lvt tr[data-n]{cursor:pointer}
+  .lvt tr.sum td{font-weight:700;background:var(--panel-2)!important}
+  .lv-n{background:none;border:0;color:inherit;font:inherit;font-weight:700;padding:6px 0;min-height:32px;cursor:pointer}
+  .lv-d td{white-space:normal!important;text-align:left!important;background:var(--panel-2);font-size:13px;line-height:1.8}
+  .lv-d td>div{position:sticky;left:12px;max-width:min(620px,calc(100vw - 70px))}
+  .lv-a{color:#8FD07A}.lv-z{color:var(--faint)}
+  .lv-key{white-space:nowrap;margin-right:6px}
+  .lv-c{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:#fff}
+  .lv-연차{background:#C5E0B3}.lv-공휴{background:#B4C6E7}.lv-기타{background:#F4CCCC}.lv-재량{background:#fff;box-shadow:inset 0 0 0 3px #3D6BFF}
   .ytable th{position:sticky;top:0;background:var(--panel);text-align:right;font-size:12px;color:var(--sub);font-weight:700;padding:8px 6px;border-bottom:1px solid var(--line-2);cursor:pointer;white-space:nowrap}
   .ytable th:first-child,.ytable td:first-child{text-align:left}
   .ytable td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -275,6 +291,7 @@
     <button data-tab="year">연간</button>
     <button data-tab="miss">미인식</button>
     <button data-tab="score" id="scoreNav" hidden>점수</button>
+    <button data-tab="leave" id="leaveNav" hidden>휴가</button>
     <button data-tab="set">설정</button>
   </nav>
  </div>
@@ -398,6 +415,20 @@
   </section>
 
   <!-- 점수 (팀장·데스크) -->
+  <section id="tab-leave">
+    <div class="card" style="padding:14px">
+      <h2 style="font-size:16px;font-weight:800;margin:0 0 4px">휴가 현황</h2>
+      <div class="hint" style="margin:0 0 10px">근무표 휴가 칸의 색을 읽어 연차와 OFF를 세요. 보이는 달은 자동으로 읽어요. 숨긴 지난달은 구글 시트에서 파일 → 다운로드 → Microsoft Excel(.xlsx)로 받은 파일을 한 번 넣으면 채워져요. 자료는 이 기기에만 저장돼요.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn" id="lvReload">근무표 다시 읽기</button>
+        <label class="btn ghost" for="lvFile" style="margin:0;display:inline-flex;align-items:center">근무표 엑셀 넣기</label>
+        <input type="file" id="lvFile" accept=".xlsx" hidden>
+      </div>
+      <div class="hint" id="lvMsg" role="status"></div>
+      <div class="seg primary" id="lvYears" style="margin-top:10px"></div>
+    </div>
+    <div id="lvBody"></div>
+  </section>
   <section id="tab-score">
     <div class="card" style="padding:14px">
       <h2 style="font-size:16px;font-weight:800;margin:0 0 4px">배정 엑셀 넣기</h2>
@@ -999,6 +1030,7 @@ function startApp(DEF){
     if (b.dataset.tab === 'miss') renderMiss();
     if (b.dataset.tab === 'year') loadYear();
     if (b.dataset.tab === 'score') renderScore();
+    if (b.dataset.tab === 'leave') renderLeave();
   });
   // 옆으로 넘치는 칩 줄에 .more (끝까지 밀면 사라짐)
   function segFade(){ document.querySelectorAll('.seg').forEach(el => el.classList.toggle('more', el.scrollWidth - el.clientWidth - el.scrollLeft > 4)); }
@@ -1898,7 +1930,7 @@ function startApp(DEF){
     return btoa(String.fromCharCode(...new Uint8Array(bits))) === ADM.h;
   }
   function admShow(on){
-    $('#scoreNav').hidden = !on;
+    $('#scoreNav').hidden = !on; $('#leaveNav').hidden = !on;
     $('#guideDesk').hidden = !on;
     $('#ndsBox').hidden = !on;
     $('#admLocked').style.display = on ? 'none' : 'flex';
@@ -1909,18 +1941,18 @@ function startApp(DEF){
     $('#admMsg').textContent = '확인하는 중이에요.';
     if (await admCheck($('#admPw').value)){
       LS.set('adm', '1'); try { localStorage.setItem('es_admpw', $('#admPw').value); } catch (e){} admShow(true); $('#admPw').value = '';
-      $('#admMsg').textContent = '위쪽 탭에 "점수"가 생겼어요.';
+      $('#admMsg').textContent = '위쪽 탭에 "점수"와 "휴가"가 생겼어요.';
     } else $('#admMsg').textContent = '비밀번호가 맞지 않아요.';
   };
   $('#admPw').onkeydown = e => { if (e.key === 'Enter') $('#admBtn').click(); };
   $('#admLock').onclick = () => { LS.set('adm', ''); try { localStorage.removeItem('es_admpw'); } catch (e){} admShow(false); $('#admMsg').textContent = '이 기기에서 잠갔어요.';
-    if ($('#scoreNav').classList.contains('on')) document.querySelector('nav button[data-tab="stats"]').click(); };
+    if ($('#scoreNav').classList.contains('on') || $('#leaveNav').classList.contains('on')) document.querySelector('nav button[data-tab="stats"]').click(); };
 
   // 저장소: IndexedDB (달별 기록). 브라우저 밖으로 나가지 않음
-  const IDB = (() => {
+  const makeIDB = dbName => {
     let dbp = null;
     const open = () => dbp || (dbp = new Promise((res, rej) => {
-      const r = indexedDB.open('edit-desk-score', 1);
+      const r = indexedDB.open(dbName, 1);
       r.onupgradeneeded = () => r.result.createObjectStore('months');
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
       setTimeout(() => rej(new Error('IndexedDB 응답 없음')), 5000);
@@ -1934,7 +1966,8 @@ function startApp(DEF){
       del: k => tx('readwrite', st => st.delete(k)),
       keys: () => tx('readonly', st => st.getAllKeys()),
     };
-  })();
+  };
+  const IDB = makeIDB('edit-desk-score');
 
   let scMonths = [], scSel = null, scData = {}, scSort = { k: 'pts', dir: -1 }, scOpen = new Set(), scRoles = false;
   const scRulesText = () => { const v = LS.get('score_rules', ''); return !v || SCORE_RULES_OLD.includes(v) ? SCORE_RULES_DEFAULT : v; };
@@ -1945,6 +1978,140 @@ function startApp(DEF){
   const loadLib = (name, url) => libs[name] || (libs[name] = new Promise((res, rej) => {
     const sc = document.createElement('script'); sc.src = url; sc.onload = () => res(window[name]); sc.onerror = () => rej(new Error(name + ' 불러오기 실패'));
     document.head.appendChild(sc); }));
+  /* ---- 휴가 현황 (관리자) ---- */
+  // 보이는 달 탭은 구글 시트 웹 화면(htmlview)에서 칸 색까지 읽고, 숨긴 달은 내려받은 근무표 엑셀로 채움.
+  // 읽은 결과는 이 기기 IndexedDB에만 두므로 나중에 탭이 숨겨져도 남아 있음
+  const LDB = makeIDB('edit-desk-leave');
+  let lvData = {}, lvYear = null, lvSort = { k: '연차', dir: -1 }, lvOpen = new Set(), lvAuto = false;
+  const lvStat = t => { $('#lvMsg').textContent = t; };
+  function htmlGrid(text){
+    const doc = new DOMParser().parseFromString(text, 'text/html'), css = {}, grid = [], taken = {};
+    for (const st of doc.querySelectorAll('style')) for (const m of st.textContent.matchAll(/\.(s\d+)\s*\{([^}]*)\}/g))
+      css[m[1]] = { fill: (m[2].match(/background-color:\s*(#[0-9a-f]{6})/i) || [])[1], font: (m[2].match(/(?:^|[;\s])color:\s*(#[0-9a-f]{6})/i) || [])[1] };
+    [...doc.querySelectorAll('table tr')].forEach((tr, ri) => {
+      const row = []; let ci = 0;
+      for (const td of tr.children){
+        while (taken[ri + ',' + ci]){ row[ci] = { v: '' }; ci++; }
+        const k = [...td.classList].find(x => css[x]), s = css[k] || {}, cs = td.colSpan || 1, rs = td.rowSpan || 1;
+        for (let a = 0; a < cs; a++){ row[ci + a] = { v: a ? '' : td.textContent, fill: s.fill, font: s.font }; for (let b = 1; b < rs; b++) taken[(ri + b) + ',' + (ci + a)] = 1; }
+        ci += cs;
+      }
+      for (let i = 0; i < row.length; i++) if (!row[i]) row[i] = { v: '' };
+      grid.push(row);
+    });
+    return grid;
+  }
+  async function lvSave(t, grid, src){
+    const items = leaveItems(grid, t.y, t.m); if (!items) return false;
+    const rec = { month: t.ym, tab: t.name, src, saved: Date.now(), items };
+    lvData[t.ym] = rec; await LDB.put(t.ym, rec).catch(() => {}); return true;
+  }
+  async function lvReadSheet(){
+    const id = sheetIdFrom($('#sheetUrl').value.trim()); if (!id) throw new Error('근무표 주소가 없어요');
+    const base = `https://docs.google.com/spreadsheets/d/${id}/htmlview`;
+    const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error('구글 시트 응답 ' + r.status); return r.text(); };
+    const top = await get(base);
+    const tabs = [...top.matchAll(/name: ?"((?:[^"\\]|\\.)*)"[^}]*?gid: ?"(\d+)"/g)].map(m => ({ name: m[1].replace(/\\(.)/g, '$1'), gid: m[2] }));
+    const pick = leavePick(tabs); if (!pick.length) throw new Error('월 근무표 탭을 찾지 못했어요');
+    const ok = await Promise.all(pick.map(async t => { try { return await lvSave(t, htmlGrid(await get(`${base}/sheet?headers=true&gid=${t.gid}`)), 'web') ? t.ym : null; } catch (e){ return null; } }));
+    return { ok: ok.filter(Boolean), fail: pick.filter((t, i) => !ok[i]).map(t => t.ym) };
+  }
+  async function lvReadFile(file){
+    const JSZip = await loadLib('JSZip', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+    const z = await JSZip.loadAsync(file), rd = async f => z.file(f) ? z.file(f).async('string') : '';
+    const wb = await rd('xl/workbook.xml'); if (!wb) throw new Error('엑셀(.xlsx) 파일이 아니에요');
+    const at = (s, k) => (s.match(new RegExp(`(?:^|\\s)${k}="([^"]*)"`)) || [])[1];
+    const rel = {}; for (const m of (await rd('xl/_rels/workbook.xml.rels')).matchAll(/<Relationship\b([^>]*)>/g)) rel[at(m[1], 'Id')] = at(m[1], 'Target').replace(/^\/?xl\//, '');
+    const pick = leavePick([...wb.matchAll(/<sheet\b([^>]*)>/g)].map(m => ({ name: xmlText(at(m[1], 'name') || ''), file: rel[at(m[1], 'r:id')] })));
+    if (!pick.length) throw new Error('"26년 1월 근무표" 같은 월 근무표 탭이 없어요');
+    const str = xlsxStrings(await rd('xl/sharedStrings.xml')), pal = xlsxPalette(await rd('xl/styles.xml'), await rd('xl/theme/theme1.xml'));
+    const ok = [], fail = [];
+    for (const t of pick) (await lvSave(t, xlsxGrid(await rd('xl/' + t.file), str, pal), 'file') ? ok : fail).push(t.ym);
+    return { ok, fail };
+  }
+  const ymK = k => `${k.slice(2, 4)}년 ${+k.slice(5)}월`;
+  const lvDone = (r, how) => { lvStat(`${how} ${r.ok.length}달을 읽었어요${r.ok.length ? ` (${ymK(r.ok[0])}${r.ok.length > 1 ? ' ~ ' + ymK(r.ok[r.ok.length - 1]) : ''})` : ''}.${r.fail.length ? ` 표 모양이 달라 못 읽은 달: ${r.fail.map(ymK).join(', ')}.` : ''}`); };
+  async function lvRefresh(){
+    lvStat('근무표를 읽는 중이에요.');
+    try { lvDone(await lvReadSheet(), '근무표에서'); }
+    catch (e){ lvStat('근무표를 읽지 못했어요: ' + e.message + (Object.keys(lvData).length ? '. 앞서 읽은 자료를 보여 드려요.' : '. 근무표 엑셀을 넣어 주세요.')); }
+    renderLeaveBody();
+  }
+  async function renderLeave(){
+    if (!Object.keys(lvData).length) try { for (const k of await LDB.keys()) lvData[k] = await LDB.get(k); } catch (e){}
+    renderLeaveBody();
+    if (!lvAuto){ lvAuto = true; await lvRefresh(); }
+  }
+  function lvRows(year){
+    const P = {};
+    for (const [ym, rec] of Object.entries(lvData)){
+      if (+ym.slice(0, 4) !== year) continue;
+      for (const it of rec.items){
+        const n = canon(it.name, roster) || it.name, p = P[n] || (P[n] = { name: n, tot: 0, mon: {}, days: {} });
+        p[it.kind] = (p[it.kind] || 0) + 1; p.tot++;
+        const m = +ym.slice(5), q = p.mon[m] || (p.mon[m] = {}); q[it.kind] = (q[it.kind] || 0) + 1;
+        ((p.days[it.kind] || (p.days[it.kind] = {}))[m] || (p.days[it.kind][m] = [])).push(it.d);
+      }
+    }
+    const k = lvSort.k, v = p => k === 'name' ? p.name : p[k] || 0;
+    return Object.values(P).sort((a, b) => (k === 'name' ? a.name.localeCompare(b.name, 'ko') : v(a) - v(b)) * lvSort.dir || a.name.localeCompare(b.name, 'ko'));
+  }
+  function renderLeaveBody(){
+    const box = $('#lvBody'), yms = Object.keys(lvData).sort(), years = [...new Set(yms.map(k => +k.slice(0, 4)))];
+    if (!years.length){ box.innerHTML = '<div class="empty">아직 읽은 근무표가 없어요.</div>'; $('#lvYears').innerHTML = ''; return; }
+    if (!years.includes(lvYear)) lvYear = years.includes(+todayKey().slice(0, 4)) ? +todayKey().slice(0, 4) : years[years.length - 1];
+    $('#lvYears').innerHTML = years.map(y => `<button data-y="${y}" class="${y === lvYear ? 'on' : ''}">${y}년</button>`).join('');
+    $('#lvYears').querySelectorAll('button').forEach(b => b.onclick = () => { lvYear = +b.dataset.y; lvOpen.clear(); renderLeaveBody(); });
+    const have = yms.filter(k => +k.slice(0, 4) === lvYear).map(k => +k.slice(5)), rows = lvRows(lvYear), N = rows.length || 1;
+    // 지난달인데 안 들어온 달
+    const now = todayKey(), miss = Array.from({ length: 12 }, (_, i) => i + 1).filter(m => !have.includes(m) && `${lvYear}-${String(m).padStart(2, '0')}` <= now.slice(0, 7));
+    const kinds = LEAVE_KINDS.filter(([k]) => k === '연차' || k === 'OFF' || rows.some(r => r[k])), sum = k => rows.reduce((s, r) => s + (r[k] || 0), 0), avg = k => (sum(k) / N).toFixed(1).replace(/\.0$/, '');
+    const th = (k, l, cls = '') => `<th data-k="${k}" class="${cls}" tabindex="0" ${lvSort.k === k ? `aria-sort="${lvSort.dir < 0 ? 'descending' : 'ascending'}"` : ''}>${l}${lvSort.k === k ? (lvSort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
+    const cell = q => q ? `${q['연차'] ? `<b class="lv-a">${q['연차']}</b>` : '<span class="lv-z">0</span>'}<span class="lv-z">/</span>${q.OFF || 0}` : '<span class="lv-z">–</span>';
+    const span = 1 + kinds.length + 1 + have.length;
+    const detail = r => `<tr class="lv-d"><td colspan="${span}">${kinds.filter(([k]) => r[k]).map(([k, l]) => `<div><i class="lv-c lv-${k}"></i><b>${l} ${r[k]}일</b> ${Object.keys(r.days[k]).sort((a, b) => a - b).map(m => `${m}월 ${dayRanges(r.days[k][m])}일`).join(' · ')}</div>`).join('')}</td></tr>`;
+    box.innerHTML = `
+      ${miss.length ? `<div class="warnbox">${lvYear}년 ${dayRanges(miss)}월이 빠져 있어요. 근무표에서 숨긴 달은 자동으로 못 읽으니, 근무표 엑셀을 한 번 넣어 주세요.</div>` : ''}
+      <div class="card hero"><div style="font-size:14px;color:var(--sub)">${lvYear}년 ${dayRanges(have)}월 · ${rows.length}명</div>
+        <div style="display:flex;gap:28px;margin-top:6px;flex-wrap:wrap">
+          <div><div style="font-size:26px;font-weight:800" class="lv-a">${avg('연차')}일</div><div style="font-size:13px;color:var(--sub)">1인 평균 연차</div></div>
+          <div><div style="font-size:26px;font-weight:800">${avg('OFF')}일</div><div style="font-size:13px;color:var(--sub)">1인 평균 OFF</div></div>
+        </div></div>
+      <div class="card" style="padding:12px 14px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h2 style="font-size:16px;font-weight:800;margin:0;flex:1">사람별 휴가</h2><button class="btn small" id="lvXls">엑셀 파일로 받기</button></div>
+        <div class="hint" style="margin:0 0 8px">월 칸은 <b class="lv-a">연차</b>/OFF예요. 제목을 누르면 정렬되고, 이름을 누르면 날짜가 나와요. 아직 오지 않은 날도 근무표에 적혀 있으면 들어가요.</div>
+        <div class="lv-wrap"><table class="lvt"><thead><tr>${th('name', '이름')}${kinds.map(([k, l]) => th(k, l)).join('')}${th('tot', '합계')}${have.map(m => `<th class="m">${m}월</th>`).join('')}</tr></thead><tbody>
+        ${rows.map(r => `<tr data-n="${esc(r.name)}"><td><button class="lv-n" aria-expanded="${lvOpen.has(r.name)}">${esc(r.name)}</button></td>${kinds.map(([k]) => `<td class="${k === '연차' ? 'lv-a big' : k === 'OFF' ? 'big' : ''}">${r[k] || 0}</td>`).join('')}<td>${r.tot}</td>${have.map(m => `<td class="m">${cell(r.mon[m])}</td>`).join('')}</tr>${lvOpen.has(r.name) ? detail(r) : ''}`).join('')}
+        <tr class="sum"><td>합계</td>${kinds.map(([k]) => `<td>${sum(k)}</td>`).join('')}<td>${sum('tot')}</td>${have.map(m => `<td class="m">${cell({ '연차': rows.reduce((s, r) => s + ((r.mon[m] || {})['연차'] || 0), 0), OFF: rows.reduce((s, r) => s + ((r.mon[m] || {}).OFF || 0), 0) })}</td>`).join('')}</tr>
+        </tbody></table></div>
+        <div class="hint" style="margin-top:10px">근무표 휴가 칸의 색으로 세요. <span class="lv-key"><i class="lv-c lv-OFF"></i>흰색 OFF</span> <span class="lv-key"><i class="lv-c lv-연차"></i>초록 연차</span> <span class="lv-key"><i class="lv-c lv-공휴"></i>파랑 공휴일</span> <span class="lv-key"><i class="lv-c lv-재량"></i>파란 글씨 부서 재량</span> <span class="lv-key"><i class="lv-c lv-기타"></i>분홍 칸</span></div>
+        <div class="hint">쓴 탭: ${have.map(m => esc(lvData[`${lvYear}-${String(m).padStart(2, '0')}`].tab)).join(', ')}</div>
+      </div>`;
+    const sortBy = t => { const k = t.dataset.k; lvSort = { k, dir: lvSort.k === k ? -lvSort.dir : k === 'name' ? 1 : -1 }; renderLeaveBody(); };
+    box.querySelectorAll('.lvt th[data-k]').forEach(t => { t.onclick = () => sortBy(t); t.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); sortBy(t); } }; });
+    box.querySelectorAll('.lvt tr[data-n]').forEach(t => t.onclick = () => { const n = t.dataset.n; lvOpen.has(n) ? lvOpen.delete(n) : lvOpen.add(n); const w = box.querySelector('.lv-wrap').scrollLeft; renderLeaveBody(); $('#lvBody .lv-wrap').scrollLeft = w; });
+    $('#lvXls').onclick = async () => {
+      const btn = $('#lvXls'); btn.disabled = true; btn.textContent = '만드는 중…';
+      try {
+        const XLSX = await loadLib('XLSX', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+        const A = [['이름', ...kinds.map(x => x[1]), '합계', ...have.flatMap(m => [`${m}월 연차`, `${m}월 OFF`])], ...rows.map(r => [r.name, ...kinds.map(([k]) => r[k] || 0), r.tot, ...have.flatMap(m => [(r.mon[m] || {})['연차'] || 0, (r.mon[m] || {}).OFF || 0])])];
+        const B = [['이름', '날짜', '종류']]; for (const r of rows) for (const [k, l] of kinds) for (const m in r.days[k] || {}) for (const d of r.days[k][m]) B.push([r.name, `${lvYear}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, l]);
+        const wb = XLSX.utils.book_new(), s1 = XLSX.utils.aoa_to_sheet(A), s2 = XLSX.utils.aoa_to_sheet([B[0], ...B.slice(1).sort((a, b) => a[0].localeCompare(b[0], 'ko') || (a[1] < b[1] ? -1 : 1))]);
+        s1['!cols'] = A[0].map((_, i) => ({ wch: i ? 9 : 10 })); s2['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 12 }];
+        XLSX.utils.book_append_sheet(wb, s1, `${lvYear}년 휴가 현황`); XLSX.utils.book_append_sheet(wb, s2, '날짜별');
+        XLSX.writeFile(wb, `휴가 현황 ${lvYear}.xlsx`);
+      } catch (e){ lvStat('엑셀을 만들지 못했어요: ' + e.message); }
+      btn.disabled = false; btn.textContent = '엑셀 파일로 받기';
+    };
+  }
+  $('#lvReload').onclick = lvRefresh;
+  $('#lvFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    lvStat('엑셀을 읽는 중이에요.');
+    try { lvDone(await lvReadFile(f), '엑셀에서'); } catch (err){ lvStat('엑셀을 읽지 못했어요: ' + err.message); }
+    renderLeaveBody();
+  };
+
   const lastMonth = () => { const d = new Date(Date.now() + KST); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
   $('#scMonth').value = lastMonth();
   $('#scRules').value = scRulesText();
@@ -2420,6 +2587,92 @@ function parseAssignRows(rows){
     out.push({ ed: g('ed'), title: g('title'), prog: g('prog'), dept: g('dept'), st: g('st'), req: g('req'), start: g('start'), cancel: g('cancel') });
   }
   return out;
+}
+
+/* ================= 휴가: 근무표 칸 색 읽기 ================= */
+// 근무표 '휴가 / OFF' 칸은 글자가 아니라 색으로 종류를 나눔: 흰색 OFF, 초록 연차, 파랑 공휴일, 파란 글씨 부서 재량 휴무, 분홍은 뜻을 아직 모름
+const LEAVE_KINDS = [['연차', '연차'], ['OFF', 'OFF'], ['공휴', '공휴일'], ['재량', '부서 재량'], ['기타', '분홍 칸']];
+const LEAVE_FROM = 2026;
+// 달 근무표 탭 이름 → {ym, rank}. "26년 2월 근무표_설 반영"처럼 반영본이 따로 있으면 그쪽(rank 1)을 씀. 스포츠·인제스트 탭은 제외
+function leaveTab(name){
+  const m = String(name).match(/^\s*(\d{2})년\s*0?(\d{1,2})월\s*근무표(.*)$/);
+  if (!m || +m[2] < 1 || +m[2] > 12) return null;
+  return { ym: `20${m[1]}-${String(m[2]).padStart(2, '0')}`, y: 2000 + +m[1], m: +m[2], rank: /반영/.test(m[3]) ? 1 : m[3].trim() ? -1 : 0 };
+}
+// 달마다 쓸 탭 하나씩 고름. tabs = [{name, ...}]
+function leavePick(tabs){
+  const by = {};
+  for (const t of tabs){ const k = leaveTab(t.name); if (!k || k.y < LEAVE_FROM) continue; if (!by[k.ym] || k.rank > by[k.ym].rank) by[k.ym] = { ...t, ...k }; }
+  return Object.values(by).sort((a, b) => a.ym < b.ym ? -1 : 1);
+}
+function hexRGB(h){ const m = String(h || '').match(/([0-9a-f]{6})$/i); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : null; }
+function leaveKind(fill, font){
+  const f = hexRGB(font); if (f && f[2] > 150 && f[2] - f[0] > 90 && f[2] - f[1] > 60) return '재량';   // 파란 글씨
+  const c = hexRGB(fill); if (!c) return 'OFF';
+  const [r, g, b] = c; if (Math.max(r, g, b) - Math.min(r, g, b) < 12) return 'OFF';   // 흰색·회색
+  if (g >= r && g >= b) return '연차';
+  if (b >= r && b >= g) return '공휴';
+  return '기타';
+}
+// 표(줄마다 [{v, fill, font}])에서 그 달의 휴가 칸만 → [{d, name, kind}]. 형식이 다르면 null
+function leaveItems(grid, y, m){
+  const val = c => c && c.v ? String(c.v).replace(/\s+/g, ' ').trim() : '';
+  const hi = grid.slice(0, 12).findIndex(r => r.some(c => /야근/.test(val(c))) && r.some(c => /휴가/.test(val(c))));
+  if (hi < 0) return null;
+  const from = grid[hi].findIndex(c => /휴가/.test(val(c)));
+  let to = grid[hi].findIndex((c, i) => i > from && /교육|데스크/.test(val(c))); if (to < 0) return null;
+  const WD = '일월화수목금토', out = [], seen = new Set();
+  for (const r of grid.slice(hi + 1)){
+    // 날짜 칸: 요일 바로 앞의 숫자. 앞달·다음달 날짜가 같이 적혀 있어 요일이 맞는 것만
+    const wi = r.slice(0, 12).findIndex((c, i) => i > 0 && /^[월화수목금토일]$/.test(val(c)) && /^\d{1,2}(\.0)?$/.test(val(r[i - 1])));
+    if (wi < 0) continue;
+    const day = parseInt(val(r[wi - 1]), 10), dt = new Date(Date.UTC(y, m - 1, day));
+    if (dt.getUTCMonth() !== m - 1 || WD[dt.getUTCDay()] !== val(r[wi]) || seen.has(day)) continue;
+    seen.add(day); const names = new Set();
+    for (let i = from; i < to; i++){
+      const n = val(r[i]).replace(/\s/g, '');
+      if (!/^[가-힣]{2,4}$/.test(n) || names.has(n)) continue;
+      names.add(n); out.push({ d: day, name: n, kind: leaveKind(r[i].fill, r[i].font) });
+    }
+  }
+  return seen.size >= 27 ? out : null;
+}
+// 1,2,3,5 → "1~3, 5"
+function dayRanges(ds){
+  const s = [...new Set(ds)].sort((a, b) => a - b), out = [];
+  for (let i = 0; i < s.length; i++){ let j = i; while (s[j + 1] === s[j] + 1) j++; out.push(i === j ? `${s[i]}` : `${s[i]}~${s[j]}`); i = j; }
+  return out.join(', ');
+}
+/* 엑셀(xlsx) 안의 XML에서 글자와 색만 꺼냄 */
+const xmlText = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
+function xlsxStrings(xml){ return [...String(xml || '').matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map(m => [...m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(t => xmlText(t[1])).join('')); }
+function xlsxPalette(styles, theme){
+  const sec = (s, tag) => (String(s || '').match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`)) || ['', ''])[1];
+  const sch = sec(theme, 'a:clrScheme'), th = ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6']
+    .map(k => (sec(sch, 'a:' + k).match(/(?:lastClr|srgbClr val)="([0-9A-Fa-f]{6})"/) || [])[1] || null);
+  const color = t => { if (!t) return null; const rgb = t.match(/\brgb="([0-9A-Fa-f]{6,8})"/); if (rgb) return rgb[1].slice(-6);
+    const k = t.match(/\btheme="(\d+)"/); if (!k || !th[+k[1]]) return null;
+    const tint = parseFloat((t.match(/\btint="([-\d.]+)"/) || [])[1] || 0);
+    return hexRGB(th[+k[1]]).map(v => Math.round(tint >= 0 ? v + (255 - v) * tint : v * (1 + tint)).toString(16).padStart(2, '0')).join(''); };
+  const fonts = [...sec(styles, 'fonts').matchAll(/<font\b[^>]*?(?:\/>|>([\s\S]*?)<\/font>)/g)].map(m => color((String(m[1] || '').match(/<color\b[^>]*>/) || [])[0]));
+  const fills = [...sec(styles, 'fills').matchAll(/<fill\b[^>]*?(?:\/>|>([\s\S]*?)<\/fill>)/g)].map(m => /patternType="solid"/.test(m[1] || '') ? color((m[1].match(/<fgColor\b[^>]*>/) || [])[0]) : null);
+  return [...sec(styles, 'cellXfs').matchAll(/<xf\b([^>]*)>/g)].map(m => { const g = k => +((m[1].match(new RegExp(`\\b${k}="(\\d+)"`)) || [])[1] || 0); return { fill: fills[g('fillId')] || null, font: fonts[g('fontId')] || null }; });
+}
+function xlsxGrid(xml, strings, pal, maxRow = 70){
+  const col = s => [...s].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1, grid = [];
+  for (const rm of String(xml).matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)){
+    const rn = +((rm[1].match(/\br="(\d+)"/) || [])[1] || grid.length + 1); if (rn > maxRow) break;
+    const row = [];
+    for (const c of rm[2].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+      const ref = c[1].match(/\br="([A-Z]+)\d+"/); if (!ref) continue;
+      const t = (c[1].match(/\bt="(\w+)"/) || [])[1], v = (String(c[2] || '').match(/<v>([\s\S]*?)<\/v>/) || [])[1], st = pal[+((c[1].match(/\bs="(\d+)"/) || [])[1] || 0)] || {};
+      const text = t === 's' ? strings[+v] || '' : t === 'inlineStr' ? xmlText((String(c[2]).match(/<t\b[^>]*>([\s\S]*?)<\/t>/) || ['', ''])[1]) : v === undefined ? '' : xmlText(v);
+      row[col(ref[1])] = { v: text, fill: st.fill, font: st.font };
+    }
+    grid[rn - 1] = row;
+  }
+  for (let i = 0; i < grid.length; i++){ if (!grid[i]) grid[i] = []; for (let j = 0; j < grid[i].length; j++) if (!grid[i][j]) grid[i][j] = { v: '' }; }
+  return grid;
 }
 
 /* ================= 비밀번호 잠금 ================= */
