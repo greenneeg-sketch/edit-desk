@@ -418,7 +418,7 @@
   <section id="tab-leave">
     <div class="card" style="padding:14px">
       <h2 style="font-size:16px;font-weight:800;margin:0 0 4px">휴가 현황</h2>
-      <div class="hint" style="margin:0 0 10px">근무표 휴가 칸의 색을 읽어 연차와 OFF를 세요. 보이는 달은 자동으로 읽어요. 숨긴 지난달은 구글 시트에서 파일 → 다운로드 → Microsoft Excel(.xlsx)로 받은 파일을 한 번 넣으면 채워져요. 자료는 이 기기에만 저장돼요.</div>
+      <div class="hint" style="margin:0 0 10px">근무표 휴가 칸의 색을 읽어 연차와 OFF를 세요. 2027년부터 세고, 보이는 달은 자동으로 읽어요. 숨긴 달은 구글 시트에서 파일 → 다운로드 → Microsoft Excel(.xlsx)로 받은 파일을 한 번 넣으면 채워져요. 자료는 이 기기에만 저장돼요.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <button class="btn" id="lvReload">근무표 다시 읽기</button>
         <label class="btn ghost" for="lvFile" style="margin:0;display:inline-flex;align-items:center">근무표 엑셀 넣기</label>
@@ -2023,7 +2023,7 @@ function startApp(DEF){
     const at = (s, k) => (s.match(new RegExp(`(?:^|\\s)${k}="([^"]*)"`)) || [])[1];
     const rel = {}; for (const m of (await rd('xl/_rels/workbook.xml.rels')).matchAll(/<Relationship\b([^>]*)>/g)) rel[at(m[1], 'Id')] = at(m[1], 'Target').replace(/^\/?xl\//, '');
     const pick = leavePick([...wb.matchAll(/<sheet\b([^>]*)>/g)].map(m => ({ name: xmlText(at(m[1], 'name') || ''), file: rel[at(m[1], 'r:id')] })));
-    if (!pick.length) throw new Error('"26년 1월 근무표" 같은 월 근무표 탭이 없어요');
+    if (!pick.length) throw new Error('2027년 월 근무표 탭("27년 1월 근무표")이 없어요');
     const str = xlsxStrings(await rd('xl/sharedStrings.xml')), pal = xlsxPalette(await rd('xl/styles.xml'), await rd('xl/theme/theme1.xml'));
     const ok = [], fail = [];
     for (const t of pick) (await lvSave(t, xlsxGrid(await rd('xl/' + t.file), str, pal), 'file') ? ok : fail).push(t.ym);
@@ -2038,7 +2038,7 @@ function startApp(DEF){
     renderLeaveBody();
   }
   async function renderLeave(){
-    if (!Object.keys(lvData).length) try { for (const k of await LDB.keys()) lvData[k] = await LDB.get(k); } catch (e){}
+    if (!Object.keys(lvData).length) try { for (const k of await LDB.keys()){ if (+k.slice(0, 4) < LEAVE_FROM) await LDB.del(k); else lvData[k] = await LDB.get(k); } } catch (e){}
     renderLeaveBody();
     if (!lvAuto){ lvAuto = true; await lvRefresh(); }
   }
@@ -2060,6 +2060,7 @@ function startApp(DEF){
     const box = $('#lvBody'), yms = Object.keys(lvData).sort(), years = [...new Set(yms.map(k => +k.slice(0, 4)))];
     if (!years.length){ box.innerHTML = '<div class="empty">아직 읽은 근무표가 없어요.</div>'; $('#lvYears').innerHTML = ''; return; }
     if (!years.includes(lvYear)) lvYear = years.includes(+todayKey().slice(0, 4)) ? +todayKey().slice(0, 4) : years[years.length - 1];
+    $('#lvYears').hidden = years.length < 2; $('#lvYears').style.display = years.length < 2 ? 'none' : '';
     $('#lvYears').innerHTML = years.map(y => `<button data-y="${y}" class="${y === lvYear ? 'on' : ''}">${y}년</button>`).join('');
     $('#lvYears').querySelectorAll('button').forEach(b => b.onclick = () => { lvYear = +b.dataset.y; lvOpen.clear(); renderLeaveBody(); });
     const have = yms.filter(k => +k.slice(0, 4) === lvYear).map(k => +k.slice(5)), rows = lvRows(lvYear), N = rows.length || 1;
@@ -2592,7 +2593,7 @@ function parseAssignRows(rows){
 /* ================= 휴가: 근무표 칸 색 읽기 ================= */
 // 근무표 '휴가 / OFF' 칸은 글자가 아니라 색으로 종류를 나눔: 흰색 OFF, 초록 연차, 파랑 공휴일, 파란 글씨 부서 재량 휴무, 분홍은 뜻을 아직 모름
 const LEAVE_KINDS = [['연차', '연차'], ['OFF', 'OFF'], ['공휴', '공휴일'], ['재량', '부서 재량'], ['기타', '분홍 칸']];
-const LEAVE_FROM = 2026;
+const LEAVE_FROM = 2027;   // 휴가 탭은 2027년부터
 // 달 근무표 탭 이름 → {ym, rank}. "26년 2월 근무표_설 반영"처럼 반영본이 따로 있으면 그쪽(rank 1)을 씀. 스포츠·인제스트 탭은 제외
 function leaveTab(name){
   const m = String(name).match(/^\s*(\d{2})년\s*0?(\d{1,2})월\s*근무표(.*)$/);
