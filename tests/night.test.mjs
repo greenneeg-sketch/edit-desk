@@ -84,13 +84,18 @@ test('nightRank: 시제 수정이면 원본 편집자 맨 위, 나머지는 부�
   assert.ok(off.every(r => !r.orig));
 });
 
-test('mergeScheduleDays: 같은 날짜는 칸끼리 합침(전달 스포츠 야근 보존)', () => {
-  const prev = { '2026-11-30': { 가: '야근', 스: '야근' }, '2026-11-29': { 나: '일근' } };
-  const cur = { '2026-11-30': { 가: '야근', 다: '일근' }, '2026-12-01': { 라: '야근' } };
-  const m = L.mergeScheduleDays(prev, cur);
-  assert.deepEqual({ ...m['2026-11-30'] }, { 가: '야근', 스: '야근', 다: '일근' });
-  assert.deepEqual({ ...m['2026-12-01'] }, { 라: '야근' });
-  assert.deepEqual({ ...m['2026-11-29'] }, { 나: '일근' });
+test('mergeScheduleDays: 두 탭에 있는 날짜는 그 달 탭 것만(옛 편성이 섞이지 않게)', () => {
+  const prev = { '2026-12-31': { 가: '야근', 스: '야근' }, '2026-12-30': { 나: '일근' }, '2027-01-01': { 옛: '이슈', 라: '일근' } };
+  const cur = { '2026-12-31': { 가: '야근', 다: '일근' }, '2027-01-01': { 라: '야근' } };
+  const m = JSON.parse(JSON.stringify(L.mergeScheduleDays(prev, cur, '2027-01')));
+  assert.deepEqual(m, { '2026-12-31': { 가: '야근', 스: '야근' }, '2026-12-30': { 나: '일근' }, '2027-01-01': { 라: '야근' } });
+  assert.deepEqual({ ...L.mergeScheduleDays({}, cur, '2027-01')['2026-12-31'] }, { 가: '야근', 다: '일근' });
+});
+test('2027년 근무표: 13시 오출과 14시 오출을 나누고 둘 다 8뉴스 후보', () => {
+  const rows = [['', '요 일', '[일근] 09:00', '[오출] 13:00', '[오출] 14:00', '[야근] 18:00'], ['', '', '', '', '', ''], ['4', '월', '가가가', '나나나', '다다다', '라라라']];
+  assert.deepEqual({ ...L.parseSchedule(rows, 2027, 1).days['2027-01-04'] }, { 가가가: '일근', 나나나: '오출13', 다다다: '오출', 라라라: '야근' });
+  const el = [...L.eligibleShifts('8뉴스', Date.parse('2027-01-04T10:00:00+09:00'))];
+  assert.ok(el.includes('오출13') && el.includes('오출') && !el.includes('이슈'));
 });
 
 test('parseBonusRows: 추가 점수 양식 읽기', () => {

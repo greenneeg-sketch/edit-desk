@@ -544,8 +544,8 @@ const DAY = 86400 * 1000;
 const FIELD_SWITCH = Date.parse('2027-01-01T00:00:00+09:00');  // 이날부터 명단의 분야 사용
 const ISSUE_END = FIELD_SWITCH;                                  // 이슈편집은 2026년까지
 const PROG_SHORT = { '모닝와이드': '모닝', '오뉴스': '오뉴스', '8뉴스': '8뉴스', '나이트라인': '나이트', 'D리포트': 'D' };
-const SHIFT_LABEL = { '일근': '일근 09', '일근11': '일근 11', '이슈': '이슈편집', '오출': '오출 14', '야근': '야근', '휴무': '휴무', '야퇴': '야퇴', '교육': '교육·파견', '데스크': '데스크' };
-const WORKING = ['일근', '일근11', '이슈', '오출', '야근'];
+const SHIFT_LABEL = { '일근': '일근 09', '일근11': '일근 11', '이슈': '이슈편집', '오출13': '오출 13', '오출': '오출 14', '야근': '야근', '휴무': '휴무', '야퇴': '야퇴', '교육': '교육·파견', '데스크': '데스크' };
+const WORKING = ['일근', '일근11', '이슈', '오출13', '오출', '야근'];
 
 function kstDayStart(ms){ return Math.floor((ms + KST) / DAY) * DAY - KST; }
 function periodStart(p, now){
@@ -756,7 +756,7 @@ function shiftOfLabel(l){
   if (!l) return null;
   if (/인원|총|비고/.test(l)) return 'skip';
   if (l.includes('이슈')) return '이슈';
-  if (l.includes('오출')) return '오출';
+  if (l.includes('오출')) return /13:?00/.test(l) && !/14:?00/.test(l) ? '오출13' : '오출';   // 2027년부터 13시 오출이 따로 있음
   if (l.includes('야근')) return '야근';
   if (/휴가|휴무|OFF/i.test(l)) return '휴무';
   if (/교육|파견|출장/.test(l)) return '교육';
@@ -879,7 +879,7 @@ function eligibleShifts(prog, now){
   if (prog === '모닝와이드') return ['야근'];
   if (prog === '10시뉴스' || prog === '12시뉴스') return ['일근', '일근11'];
   if (prog === '오뉴스') return ['일근', '일근11', ...issue];
-  if (prog === '8뉴스') return ['일근', '일근11', '오출', '야근', ...issue];
+  if (prog === '8뉴스') return ['일근', '일근11', '오출13', '오출', '야근', ...issue];
   if (prog === '나이트라인') return ['야근'];
   return WORKING;   // D리포트, 근무자 전체
 }
@@ -956,10 +956,11 @@ function nightRank(rows, crew, origin, kind, load, canonFn){
   return out.sort((a, b) => pin(b) - pin(a) || b.adj - a.adj || b.score - a.score);
 }
 
-// 지난달·이번 달 근무표 날짜별 합치기: 같은 날짜는 사람 칸끼리 합침(이번 달 값 우선)
-function mergeScheduleDays(prev, cur){
+// 지난달·이번 달 근무표 날짜별 합치기. 근무표 끝에 다음 달 1일이, 처음에 지난달 말일이 미리 적혀 있는데 옛 편성일 수 있어서
+// 두 탭에 다 있는 날짜는 그 달 탭 것만 씀 (ym: 이번 달 '2027-01')
+function mergeScheduleDays(prev, cur, ym){
   const out = { ...(prev || {}) };
-  for (const [k, v] of Object.entries(cur || {})) out[k] = { ...(out[k] || {}), ...v };
+  for (const [k, v] of Object.entries(cur || {})) if (k.startsWith(ym) || !out[k] || !Object.keys(out[k]).length) out[k] = v;
   return out;
 }
 if (typeof module !== 'undefined') module.exports = { loadPenalty, monthTitleRe,
@@ -1252,7 +1253,7 @@ function startApp(DEF){
       if (!s) throw new Error(`${y}년 ${m}월 탭을 찾지 못했어요`);
       if (d.getUTCDate() <= 7){   // 어제 야근자·최근 7일 근무일을 알기 위해 지난달도 읽음
         const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1;
-        try { const p = await fetchMonth(id, py, pm); if (p){ s.days = mergeScheduleDays(p.days, s.days); s.desks = { ...p.desks, ...s.desks }; } } catch (e){}
+        try { const p = await fetchMonth(id, py, pm); if (p){ const ym = `${y}-${String(m).padStart(2, '0')}`; s.days = mergeScheduleDays(p.days, s.days, ym); s.desks = mergeScheduleDays(p.desks, s.desks, ym); } } catch (e){}
       }
       s.ym = `${y}-${m}`;
       // 다시 읽을 때 스포츠 탭만 잠깐 안 열리면 스포츠 근무가 사라지므로 앞서 읽은 것을 그대로 둠
