@@ -2377,10 +2377,10 @@ function startApp(DEF){
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">
           <h2 style="flex:1;margin:0">개인별 점수</h2>
           <label style="display:inline-flex;gap:6px;align-items:center;margin:0;font-weight:600;font-size:14px;cursor:pointer"><input type="checkbox" id="scRoles" ${scRoles ? 'checked' : ''} style="width:20px;height:20px"> 팀장·데스크·인제스트도 보기</label>
-          <button class="btn small" id="scCsv">엑셀 파일로 받기</button>
-          <button class="btn small" id="scForm">팀 서식으로 받기 (${selM[selM.length - 1].slice(0, 4)}년)</button>
+          <button class="btn small" id="scCsv">월별 점수표 받기</button>
+          <button class="btn small" id="scForm">연간 점수표 받기 (${selM[selM.length - 1].slice(0, 4)}년)</button>
         </div>
-        <div class="hint" style="margin:0 0 6px">"팀 서식"은 팀에서 쓰던 편집점수 현황 엑셀이에요. 고른 달과 상관없이 이 기기에 넣은 그해 점수를 1~12월 칸에 모두 채워요.</div>
+        <div class="hint" style="margin:0 0 6px">월별 점수표는 고른 달의 날짜별 점수예요. 연간 점수표는 팀에서 쓰던 편집점수 현황 엑셀이고, 고른 달과 상관없이 이 기기에 넣은 그해 점수를 1~12월 칸에 모두 채워요.</div>
         <div class="hint" style="margin:0 0 6px">이름을 누르면 그 사람의 배정 목록이 열리고, 한 건씩 점수를 바꿀 수 있어요. 근무일은 근무표의 일근·오출·야근·이슈편집 날이고, 근무일당 점수는 근무일이 5일 이상일 때만 계산해요.</div>
         <table class="ytable"><thead><tr>${th('name', '이름')}${th('pts', '점수')}${levels.map(v => th('L' + v, v + '점')).join('')}${th('n', '배정')}${anyWS ? th('w', '근무일') + th('pd', '근무일당') : ''}${bonusAll.length ? th('bonus', '데스크') : ''}</tr></thead>
         <tbody>${shown.map(r => `<tr data-p="${esc(r.name)}" style="cursor:pointer"><td><b>${esc(r.name)}</b>${r.role ? `<span class="note">${esc(r.role)}</span>` : ''}${r.un ? `<span class="note">미분류 ${r.un}건</span>` : ''}</td>
@@ -2455,7 +2455,7 @@ function startApp(DEF){
         }
         XLSX.writeFile(wb, `편집 점수표 ${selM.join('_')}.xlsx`);
       } catch (err){ alert('엑셀을 만들지 못했어요: ' + err.message); }
-      btn.disabled = false; btn.textContent = '엑셀 파일로 받기';
+      btn.disabled = false; btn.textContent = '월별 점수표 받기';
     };
   }
 
