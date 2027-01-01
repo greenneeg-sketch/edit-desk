@@ -2256,9 +2256,9 @@ function startApp(DEF){
     return out;
   }
 
-  function scoreRows(){
+  function scoreRows(months){
     const ov = scOv(), recs = [];
-    for (const m of [...scSel].sort()){
+    for (const m of (months || [...scSel]).sort()){
       const d = scData[m]; if (!d) continue;
       const rs = resendMap(m);
       for (const r of d.rows){
@@ -2378,7 +2378,9 @@ function startApp(DEF){
           <h2 style="flex:1;margin:0">개인별 점수</h2>
           <label style="display:inline-flex;gap:6px;align-items:center;margin:0;font-weight:600;font-size:14px;cursor:pointer"><input type="checkbox" id="scRoles" ${scRoles ? 'checked' : ''} style="width:20px;height:20px"> 팀장·데스크·인제스트도 보기</label>
           <button class="btn small" id="scCsv">엑셀 파일로 받기</button>
+          <button class="btn small" id="scForm">팀 서식으로 받기 (${selM[selM.length - 1].slice(0, 4)}년)</button>
         </div>
+        <div class="hint" style="margin:0 0 6px">"팀 서식"은 팀에서 쓰던 편집점수 현황 엑셀이에요. 고른 달과 상관없이 이 기기에 넣은 그해 점수를 1~12월 칸에 모두 채워요.</div>
         <div class="hint" style="margin:0 0 6px">이름을 누르면 그 사람의 배정 목록이 열리고, 한 건씩 점수를 바꿀 수 있어요. 근무일은 근무표의 일근·오출·야근·이슈편집 날이고, 근무일당 점수는 근무일이 5일 이상일 때만 계산해요.</div>
         <table class="ytable"><thead><tr>${th('name', '이름')}${th('pts', '점수')}${levels.map(v => th('L' + v, v + '점')).join('')}${th('n', '배정')}${anyWS ? th('w', '근무일') + th('pd', '근무일당') : ''}${bonusAll.length ? th('bonus', '데스크') : ''}</tr></thead>
         <tbody>${shown.map(r => `<tr data-p="${esc(r.name)}" style="cursor:pointer"><td><b>${esc(r.name)}</b>${r.role ? `<span class="note">${esc(r.role)}</span>` : ''}${r.un ? `<span class="note">미분류 ${r.un}건</span>` : ''}</td>
@@ -2394,6 +2396,31 @@ function startApp(DEF){
     box.querySelectorAll('tr[data-p]').forEach(t => t.onclick = () => { const n = t.dataset.p; scOpen.has(n) ? scOpen.delete(n) : scOpen.add(n); renderScoreBody(); });
     box.querySelectorAll('select[data-ov]').forEach(s2 => { s2.onclick = e => e.stopPropagation(); s2.onchange = () => { setOv(s2.dataset.ov, s2.value !== '' && s2.value === s2.dataset.base ? '' : s2.value); renderScoreBody(); }; });
     $('#scRoles').onchange = e => { scRoles = e.target.checked; renderScoreBody(); };
+    $('#scForm').onclick = async () => {
+      const btn = $('#scForm'), label = btn.textContent, y = selM[selM.length - 1].slice(0, 4); btn.disabled = true; btn.textContent = '만드는 중…';
+      try {
+        const JSZip = await loadLib('JSZip', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+        const res = await fetch('score-form.xlsx'); if (!res.ok) throw new Error('서식 파일을 불러오지 못했어요');
+        const z = await JSZip.loadAsync(await res.arrayBuffer());
+        // 서식처럼 지금 근무표의 역할로: 작성자 = 지금 데스크, 지금 팀장·데스크는 표에서 빼고(위의 체크를 켜면 넣음) 인제스트는 넣음
+        const role = {}; let writer = '';
+        for (const [n, r] of Object.entries((sched && sched.roles) || {})){ role[canon(n, roster) || n] = r; if (r === '데스크') writer = n; }
+        const out = n => !scRoles && /팀장|데스크/.test(role[n] || (roster.info[n] && roster.info[n].role) || '');
+        const per2 = new Map(), put = (n, m, v) => { const a = per2.get(n) || Array(12).fill(null); per2.set(n, a); if (m) a[m - 1] = (a[m - 1] || 0) + v; };
+        roster.members.forEach(n => put(n)); Object.entries(role).forEach(([n, r]) => { if (/인제스트/.test(r)) put(n); });
+        const ms = scMonths.filter(m => m.startsWith(y));
+        scoreRows(ms).forEach(r => put(canon(r.ed, roster) || r.ed, +r.month.slice(5), r.pts || 0));
+        ms.forEach(m => ((scData[m] && scData[m].bonus) || []).forEach(b => put(canon(b.name, roster) || b.name, +m.slice(5), b.pts)));
+        const people = [...per2].filter(([n]) => !out(n)).sort((a, b) => a[0].localeCompare(b[0], 'ko')).map(([name, m]) => ({ name, m: m.map(v => v === null ? null : Math.round(v * 10) / 10) }));
+        const at = { sheet: 'xl/worksheets/sheet1.xml', table: 'xl/tables/table1.xml', strings: 'xl/sharedStrings.xml', workbook: 'xl/workbook.xml' }, form = {};
+        for (const k in at) form[k] = await z.file(at[k]).async('string');
+        const done = fillScoreForm(form, { year: y, writer, people });
+        for (const k in at) z.file(at[k], done[k]);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(await z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        a.download = `편집점수 현황 ${y}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      } catch (err){ alert('엑셀을 만들지 못했어요: ' + err.message); }
+      btn.disabled = false; btn.textContent = label;
+    };
     $('#scCsv').onclick = async () => {
       const btn = $('#scCsv'); btn.disabled = true; btn.textContent = '만드는 중…';
       try {
@@ -2608,6 +2635,47 @@ function parseAssignRows(rows){
     out.push({ ed: g('ed'), title: g('title'), prog: g('prog'), dept: g('dept'), st: g('st'), req: g('req'), start: g('start'), cancel: g('cancel') });
   }
   return out;
+}
+
+// 팀에서 쓰던 "편집점수 현황" 서식 채우기 (score-form.xlsx: 이름을 뺀 빈 서식).
+// form = { sheet, table, strings, workbook } XML 글자들, people = [{ name, m: [1월..12월 점수 | null] }]
+// 수식은 서식 그대로 두되 합계만 ROUND로 감쌈(소수 점수의 끝자리 오차로 순위가 어긋나지 않게). 미리보기에서도 보이게 계산값도 같이 적음
+function fillScoreForm(form, { year, writer, people }){
+  const X = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const r2 = v => Math.round(v * 100) / 100, n = people.length, last = 5 + n, sum = last + 1, MON = 'BCDEFGHIJKLM';
+  const P = people.map(p => { const v = p.m.filter(x => x !== null); return { ...p, tot: r2(v.reduce((a, b) => a + b, 0)), avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }; });
+  P.forEach((p, i) => { p.rank = P.filter(q => q.tot > p.tot).length + P.slice(0, i + 1).filter(q => q.tot === p.tot).length; });
+  const byRank = [...P].sort((a, b) => a.rank - b.rank), all = P.reduce((a, p) => a + p.tot, 0), allAvg = P.reduce((a, p) => a + (p.avg || 0), 0);
+  let si = (form.strings.match(/<si>/g) || []).length; const add = [];
+  const num = (ref, s, f, v) => `<c r="${ref}" s="${s}">${f ? `<f>${X(f)}</f>` : ''}<v>${v}</v></c>`;
+  const str = (ref, s, f, v) => `<c r="${ref}" s="${s}" t="str"><f>${X(f)}</f><v>${X(v)}</v></c>`;
+  const val = (ref, s, f, v) => typeof v === 'number' ? num(ref, s, f, v) : str(ref, s, f, v);
+  let rows = '';
+  for (let r = 6; r <= Math.max(106, sum); r++){
+    const k = r - 5, p = P[k - 1], q = byRank[k - 1], end = k === n + 1;
+    let c = '';
+    if (p){
+      c += `<c r="A${r}" s="${r === last ? 8 : 7}" t="s"><v>${si + add.length}</v></c>`; add.push(p.name);
+      for (let i = 0; i < 12; i++) c += p.m[i] === null ? `<c r="${MON[i]}${r}" s="13"/>` : num(MON[i] + r, 13, '', r2(p.m[i]));
+      c += num('N' + r, r === last ? 15 : 14, `ROUND(SUM(B${r}:M${r}),2)`, p.tot) + val('O' + r, 1, `IF(COUNT(B${r}:M${r})=0,"",AVERAGE(B${r}:M${r}))`, p.avg === null ? '' : p.avg)
+        + num('P' + r, 1, `IF(A${r}="","",COUNTIFS(Staff[이름],"<>",Staff[합계],">"&N${r})+COUNTIFS($A$6:A${r},"<>",$N$6:N${r},N${r}))`, p.rank);
+    } else if (end){
+      c += num('A' + r, 12, 'COUNTA(Staff[이름])', n);
+      for (let i = 0; i < 12; i++) c += num(MON[i] + r, 16, `SUM(Staff[${i + 1}월])`, r2(P.reduce((a, x) => a + (x.m[i] || 0), 0)));
+      c += num('N' + r, 17, 'SUM(Staff[합계])', r2(all)) + `<c r="O${r}" s="1"/><c r="P${r}" s="1"/>`;
+    } else for (const L of 'ABCDEFGHIJKLMNOP') c += `<c r="${L}${r}" s="1"/>`;
+    c += `<c r="Q${r}" s="1"/>` + val('R' + r, 2, `IF(${k}=COUNTA(Staff[이름])+1,"합계",IF(${k}>COUNTA(Staff[이름]),"",${k}))`, end ? '합계' : q ? k : '')
+      + val('S' + r, 9, `IF(R${r}="합계",COUNTA(Staff[이름]),IF(R${r}="","",INDEX(Staff[이름],MATCH(R${r},Staff[정렬순번],0))))`, end ? n : q ? q.name : '')
+      + val('T' + r, 10, `IF(R${r}="합계",SUM(Staff[합계]),IF(R${r}="","",INDEX(Staff[합계],MATCH(R${r},Staff[정렬순번],0))))`, end ? r2(all) : q ? q.tot : '')
+      + val('U' + r, 11, `IF(R${r}="합계",SUM(Staff[월평균]),IF(R${r}="","",IF(INDEX(Staff[월평균],MATCH(R${r},Staff[정렬순번],0))="","",INDEX(Staff[월평균],MATCH(R${r},Staff[정렬순번],0)))))`, end ? allAvg : q && q.avg !== null ? q.avg : '');
+    rows += `<row r="${r}" spans="1:21" ht="18" customHeight="1">${c}</row>`;
+  }
+  return {
+    sheet: form.sheet.replace('</sheetData>', () => rows + '</sheetData>').replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A2:U${Math.max(106, sum)}"/>`),
+    table: form.table.replace('ref="A5:P48"', `ref="A5:P${sum}"`).replace('<calculatedColumnFormula>SUM(B6:M6)</calculatedColumnFormula>', '<calculatedColumnFormula>ROUND(SUM(B6:M6),2)</calculatedColumnFormula>'),
+    strings: form.strings.replace('{{title}}', () => X(`${year} 영상편집팀 편집점수 현황`)).replace('{{writer}}', () => X(writer ? `작성자 : ${writer}` : '작성자 :')).replace('</sst>', () => add.map(x => `<si><t>${X(x)}</t></si>`).join('') + '</sst>'),
+    workbook: form.workbook.replace(/\$A\$2:\$U\$\d+/, () => `$A$2:$U$${sum}`),
+  };
 }
 
 /* ================= 휴가: 근무표 칸 색 읽기 ================= */

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const a = html.indexOf('/* ================= 점수표: 배정 엑셀 분류'), b = html.indexOf('/* ================= 비밀번호 잠금', a);
 const S = { console };
-vm.runInNewContext(html.slice(a, b) + ';Object.assign(this,{parseScoreRules,classifyItem,guessFileDays,parseBonusRows,findResends,SCORE_RULES_DEFAULT})', S);
+vm.runInNewContext(html.slice(a, b) + ';Object.assign(this,{parseScoreRules,classifyItem,guessFileDays,parseBonusRows,findResends,fillScoreForm,SCORE_RULES_DEFAULT})', S);
 const R = S.parseScoreRules(S.SCORE_RULES_DEFAULT), pts = t => { const k = S.classifyItem(t, R); return k ? k.pts : null; };
 
 test('정해 둔 점수 규칙', () => {
@@ -61,4 +61,16 @@ test('데스크 양식: 쉼표 점수를 읽고, 빠진 줄은 이유와 함께 
   const o = S.parseBonusRows([['안내'], H, ['12/9', '가가가', '0,5', 'a'], ['', '나나나', '1', 'b'], ['12/9', '다다다', '', 'c'], ['12/9', '', '', ''], ['', '', '', ''], ['13/45', '라라라', '1', ''], ['12/9', '', '1', '']], 2026);
   assert.equal(o.length, 1); assert.equal(o[0].pts, .5);
   assert.equal(o.skipped.map(x => x.row + x.why).join('|'), '4날짜|5점수|8날짜|9이름');
+});
+
+test('팀 서식 채우기: 월 칸·합계·순위·동점·빈 달', () => {
+  const form = { sheet: '<dimension ref="A2:U139"/><sheetData></sheetData>', table: 'ref="A5:P48" <calculatedColumnFormula>SUM(B6:M6)</calculatedColumnFormula>', strings: '<sst><si><t>{{title}}</t></si><si><t>{{writer}}</t></si></sst>', workbook: "'점수'!$A$2:$U$15" };
+  const M = (o) => Array.from({ length: 12 }, (_, i) => o[i + 1] === undefined ? null : o[i + 1]);
+  const f = S.fillScoreForm(form, { year: 2027, writer: '라라라', people: [{ name: '가가가', m: M({ 1: 0.1, 2: 0.2 }) }, { name: '나나나', m: M({ 1: 5.5, 3: 4.5 }) }, { name: '다<다', m: M({}) }, { name: '마마마', m: M({ 2: 0.3 }) }] });
+  const cell = r => { const m = f.sheet.match(new RegExp(`<c r="${r}"[^>]*?(?:/>|>(.*?)</c>)`)); return m && m[1] ? m[1].match(/<v>(.*?)<\/v>/)[1] : null; };
+  assert.deepEqual(['B6', 'C6', 'D6', 'N6', 'N7', 'N8', 'B9'].map(cell), ['0.1', '0.2', null, '0.3', '10', '0', null]);
+  assert.deepEqual(['P6', 'P7', 'P8', 'P9'].map(cell), ['2', '1', '4', '3']);           // 동점은 위에 적힌 사람이 먼저
+  assert.deepEqual(['S6', 'S7', 'S8', 'S9'].map(cell), ['나나나', '가가가', '마마마', '다&lt;다']);
+  assert.deepEqual(['U6', 'U9', 'A10', 'N10', 'R10', 'T10', 'R11'].map(cell), ['5', '', '4', '10.6', '합계', '10.6', '']);
+  assert.ok(f.table.includes('ref="A5:P10"') && f.workbook.endsWith('$A$2:$U$10') && f.strings.includes('작성자 : 라라라') && f.strings.includes('다&lt;다'));
 });
