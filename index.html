@@ -878,7 +878,7 @@ function eligibleShifts(prog, now){
   const issue = now < ISSUE_END ? ['이슈'] : [];
   if (prog === '모닝와이드') return ['야근'];
   if (prog === '10시뉴스' || prog === '12시뉴스') return ['일근', '일근11'];
-  if (prog === '오뉴스') return ['일근', '일근11', ...issue];
+  if (prog === '오뉴스') return ['일근', '일근11', '오출13', ...issue];
   if (prog === '8뉴스') return ['일근', '일근11', '오출13', '오출', '야근', ...issue];
   if (prog === '나이트라인') return ['야근'];
   return WORKING;   // D리포트, 근무자 전체
