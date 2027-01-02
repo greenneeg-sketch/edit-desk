@@ -347,6 +347,14 @@
   <!-- 배정 추천 -->
   <section id="tab-fit">
    <div class="fit-side">
+    <label>비슷한 기사를 찾을 기간</label>
+    <div class="seg" id="fitDaysSeg">
+      <button data-n="7">1주일</button>
+      <button data-n="14">2주일</button>
+      <button data-n="30">1개월</button>
+      <button data-n="60">2개월</button>
+      <button data-n="90">3개월</button>
+    </div>
     <div style="display:flex;align-items:flex-end;gap:6px;margin:12px 0 6px">
       <label for="article" style="margin:0;flex:1">기사 붙여넣기</label>
       <button class="btn small" id="pasteBtn"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:5px"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>붙여넣기</button>
@@ -390,14 +398,6 @@
       <button data-f="경제">경제·문화</button>
       <button data-f="사회">사회</button>
       <button data-f="스포츠">스포츠</button>
-    </div>
-    <label>비슷한 기사를 찾을 기간</label>
-    <div class="seg" id="fitDaysSeg">
-      <button data-n="7">1주일</button>
-      <button data-n="14">2주일</button>
-      <button data-n="30">1개월</button>
-      <button data-n="60">2개월</button>
-      <button data-n="90">3개월</button>
     </div>
     <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>, 최근 7일 근무일당 일이 후보 평균보다 많으면 <b>최대 15점</b>까지 깎아요. 프로그램을 고르면 그 시간대 근무조만 추천하고, 휴무·데스크·인제스트는 빠집니다.</div>
    </div>
