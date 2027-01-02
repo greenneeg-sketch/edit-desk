@@ -74,3 +74,10 @@ test('팀 서식 채우기: 월 칸·합계·순위·동점·빈 달', () => {
   assert.deepEqual(['U6', 'U9', 'A10', 'N10', 'R10', 'T10', 'R11'].map(cell), ['5', '', '4', '10.6', '합계', '10.6', '']);
   assert.ok(f.table.includes('ref="A5:P10"') && f.workbook.endsWith('$A$2:$U$10') && f.strings.includes('작성자 : 라라라') && f.strings.includes('다&lt;다'));
 });
+
+test('2027-01-02 추가 규칙', () => {
+  const R = S.parseScoreRules(S.SCORE_RULES_DEFAULT), c = x => { const r = S.classifyItem(x, R); return r && r.pts; };
+  for (const x of ['오뉴스 주식시황 (12/1)', '[잠깐만요 디지털S] 가상 제목', '[디지털 S] 가상', '[1. 잠깐만요 디지털S] 가상', '[8MC/완제] 가상 경기', '[8시 앵설/완제] 가상', '완제품 가상', '[12/네트워크] 제주 리포트(단독)', '네트워크 (대전)', '네트워크 대구', '[부산] 네트워크 참여 (ok)']) assert.equal(c(x), 0.1, x);
+  for (const x of ['가나다 8리 뉴미디어 수정', '12시 가나다 뉴미수정', '[뉴미수정/8리/단독] 가상', '가나다 8리 뉴미디어 자막 수정']) assert.equal(c(x), 0.2, x);
+  assert.equal(c('디지털S 필러 편집의뢰용'), 0); assert.equal(c('[8MC] 가상'), 0.5); assert.equal(c('[8리] 네트워크 장비 가상'), 1); assert.equal(c('8리 자막 수정'), 0.1);
+});

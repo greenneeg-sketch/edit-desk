@@ -391,6 +391,14 @@
       <button data-f="사회">사회</button>
       <button data-f="스포츠">스포츠</button>
     </div>
+    <label>비슷한 기사를 찾을 기간</label>
+    <div class="seg" id="fitDaysSeg">
+      <button data-n="7">1주일</button>
+      <button data-n="14">2주일</button>
+      <button data-n="30">1개월</button>
+      <button data-n="60">2개월</button>
+      <button data-n="90">3개월</button>
+    </div>
     <div class="hint">적합도 = <b>담당 분야 60%</b> + <b>비슷한 아이템 경험 40%</b>, 최근 7일 근무일당 일이 후보 평균보다 많으면 <b>최대 15점</b>까지 깎아요. 프로그램을 고르면 그 시간대 근무조만 추천하고, 휴무·데스크·인제스트는 빠집니다.</div>
    </div>
     <div id="fitResult" style="margin-top:12px"><div class="empty fit-empty">기사를 붙여넣고 적합도를 보면<br>여기에 오늘 근무자 순위가 나와요.</div></div>
@@ -504,13 +512,6 @@
     <label for="roster">2027년 담당 분야 명단</label>
     <textarea id="roster" style="min-height:240px" placeholder="이름, 분야&#10;홍길동, 사회&#10;..."></textarea>
     <div class="hint">기본 명단이 들어가 있어요(비밀번호로 암호화). 고치면 이 기기에서만 바뀝니다. 형식은 <b>이름, 분야</b> (분야: 정치·국제·경제·사회·스포츠). 배정하지 않는 사람은 <b>이름, 팀장</b>처럼 역할(팀장·데스크·인제스트·뉴스헌터스)을 적으면 추천에서 빠져요. 표기가 여러 가지면 <b>이름, 분야 = 별칭1, 별칭2</b>. <b>2026년 12월 31일까지는 최근 3개월 크레딧으로 분야를 자동 추정</b>하고(점선 표시), 1월 1일부터 이 명단의 분야를 씁니다. 조와 역할은 근무표에서 읽어요.</div>
-
-    <label for="days">배정 추천 비교 기간</label>
-    <select id="days">
-      <option value="30">최근 30일</option>
-      <option value="60" selected>최근 60일</option>
-      <option value="90">최근 90일</option>
-    </select>
 
     <button class="btn" id="saveBtn" style="width:100%;margin-top:16px">저장</button>
     <button class="btn ghost" id="shareBtn" style="width:100%;margin-top:8px">내 설정 담은 공유 링크 만들기</button>
@@ -1106,11 +1107,9 @@ function startApp(DEF){
 
   $('#roster').value = cfg('roster');
   $('#sheetUrl').value = cfg('sheet');
-  $('#days').value = LS.get('days', '60');
   $('#saveBtn').onclick = () => {
     LS.set('roster', $('#roster').value);
     LS.set('sheet', $('#sheetUrl').value.trim());
-    LS.set('days', $('#days').value);
     roster = parseRoster($('#roster').value);
     index = null;
     recompute(); renderAll();
@@ -1485,6 +1484,8 @@ function startApp(DEF){
       log.list.splice(+b.dataset.undo, 1); nightSave(log); renderFit();
     });
   }
+  seg('#fitDaysSeg', 'n', v => { LS.set('days', v); index = null; if ($('#article').value.trim() && !$('#fitResult .fit-empty')) renderFit(); });
+  document.querySelectorAll('#fitDaysSeg button').forEach(b => b.classList.toggle('on', b.dataset.n === LS.get('days', '60')));
   function renderFit(){
     syncFitMode(); progHint();
     const text = $('#article').value.trim();
@@ -1494,7 +1495,7 @@ function startApp(DEF){
         + (isNight() ? nightLogHTML(nightLog(), nightWorkday(Date.now())) : '');
       bindNight(box); return;
     }
-    if (items.length && !index){ const from = Date.now() - (+LS.get('days', '60')) * DAY; index = buildIndex(items.filter(v => v.t >= from)); }
+    if (items.length && !index){ const from = Date.now() - (+LS.get('days', '60')) * DAY; index = buildIndex(items.filter(v => v.t >= from)); }   // 기간은 '경험' 점수에만 쓰임. 업무량은 늘 최근 7일
     const R = recommend(items.length ? index : null, text, roster, fitField, fieldOf);
     const now = Date.now();
     const recent = new Map(countBy(items, roster, periodStart('d7', now), now + DAY, '').map(r => [r.name, r.n]));
@@ -2478,6 +2479,26 @@ const SCORE_RULES_DEFAULT = `# 점수 | 종류 | 제목에서 찾을 말 (쉼표
 # [*리] 처럼 대괄호로 쓰면 제목 앞 말머리에서 찾아요. * 는 아무 글자나.
 # 위에서부터 차례로 보고, 처음 맞는 줄의 점수를 줘요.
 0   | 테스트·우리 팀 아님 | 서버테스트, 서버 테스트, 오디오테스트, 오디오 테스트, 필러, 시사용, 편집의뢰용, 굿모닝연예, 핫토픽
+0.2 | 뉴미디어 수정 | 뉴미 수정, 뉴미디어 수정, 뉴미디어용 수정, 뉴미디어 자막 수정
+0.1 | 수정·추가 | 수퍼 수정, 자막 수정, 오디오 수정, 오디오 추가, 추가 오디오, 새 오디오, 문장 수정, 문장 새로, 리 수정, 싱크, cg 수정, 통보기 수정, 자료화면 교체, [*수정*], (수정)
+0.1 | 주요뉴스·밤사이 | 모닝 주요, 모닝주요, 12시 주요, 12시주요, 주요뉴스, [뉴블주요*], 네트워크 참여, 밤사이
+0.1 | 주식시황 | 주식시황
+0.1 | 디지털S·잠깐만요 | 디지털S, 잠깐만요
+0.1 | 완제품 | 완제품, [*완제*]
+0.1 | 네트워크 | [*네트워크*], 네트워크(지역명)
+1   | 인트로 | 인트로
+0.5 | 코너 | 뉴스딱, 생생지구촌, 친절한경제, 파워스포츠, 알찬뉴스, 클로징, 생생주간베스트
+0.5 | 밑그림·반제품 | 밑그림, 반제품, [*앵설], 타이틀
+1   | 중계 | [*중], [*중계], [*mng], [*lte], [*화상], [*전화*], [*연결], 전화연결, 중계
+0.5 | 출연·MC | [*출], [*출연], 출연, [*mc]
+1   | 리포트 | [*단독], [*리], [*리직통], [*리포트], 월드리포트, [*pt], [*시그널], [르포], [한반도포커스], [경제], [*자막뉴스], [*특보*], [영상구성], [*엥맨], [뉴블*]
+0.2 | 8뉴스 날씨 | 날씨-8뉴스, 날씨-8시뉴스, 8뉴스 날씨
+0.1 | 나이트라인 날씨·글로벌 시황·중CM | 날씨-나이트라인, 나이트라인 날씨, 글로벌 시황, 중CM
+0.5 | 단신 | [*단], [*단신]`;
+const SCORE_RULES_OLD = [`# 점수 | 종류 | 제목에서 찾을 말 (쉼표로 구분, 띄어쓰기는 무시)
+# [*리] 처럼 대괄호로 쓰면 제목 앞 말머리에서 찾아요. * 는 아무 글자나.
+# 위에서부터 차례로 보고, 처음 맞는 줄의 점수를 줘요.
+0   | 테스트·우리 팀 아님 | 서버테스트, 서버 테스트, 오디오테스트, 오디오 테스트, 필러, 시사용, 편집의뢰용, 굿모닝연예, 핫토픽
 0.1 | 수정·추가 | 뉴미 수정, 뉴미수정, 뉴미디어 수정, 뉴미디어용 수정, 수퍼 수정, 자막 수정, 오디오 수정, 오디오 추가, 추가 오디오, 새 오디오, 문장 수정, 문장 새로, 리 수정, 싱크, cg 수정, 통보기 수정, 자료화면 교체, [*수정*], (수정)
 0.1 | 주요뉴스·밤사이 | 모닝 주요, 모닝주요, 12시 주요, 12시주요, 주요뉴스, [뉴블주요*], 네트워크 참여, 밤사이
 1   | 인트로 | 인트로
@@ -2488,8 +2509,7 @@ const SCORE_RULES_DEFAULT = `# 점수 | 종류 | 제목에서 찾을 말 (쉼표
 1   | 리포트 | [*단독], [*리], [*리직통], [*리포트], 월드리포트, [*pt], [*시그널], [르포], [한반도포커스], [경제], [*자막뉴스], [*특보*], [영상구성], [*엥맨], [뉴블*]
 0.2 | 8뉴스 날씨 | 날씨-8뉴스, 날씨-8시뉴스, 8뉴스 날씨
 0.1 | 나이트라인 날씨·글로벌 시황·중CM | 날씨-나이트라인, 나이트라인 날씨, 글로벌 시황, 중CM
-0.5 | 단신 | [*단], [*단신]`;
-const SCORE_RULES_OLD = [`# 점수 | 종류 | 제목에서 찾을 말 (쉼표로 구분, 띄어쓰기는 무시)
+0.5 | 단신 | [*단], [*단신]`, `# 점수 | 종류 | 제목에서 찾을 말 (쉼표로 구분, 띄어쓰기는 무시)
 # [*리] 처럼 대괄호로 쓰면 제목 앞 말머리에서 찾아요. * 는 아무 글자나.
 # 위에서부터 차례로 보고, 처음 맞는 줄의 점수를 줘요.
 0   | 테스트·우리 팀 아님 | 서버테스트, 서버 테스트, 오디오테스트, 오디오 테스트, 중CM, 필러, 시사용, 편집의뢰용, 굿모닝연예, 핫토픽
@@ -2524,6 +2544,7 @@ function parseScoreRules(txt){
     const ms = pats.split(',').map(x => x.trim()).filter(Boolean).map(x => {
       const m = x.match(/^\[(.+)\]$/);
       if (m) return { tag: true, src: x, re: new RegExp('^' + nzT(m[1]).replace(/[.+?^${}()|\\]/g, '\\$&').replace(/\*/g, '.*') + '$') };
+      if (nzT(x) === '네트워크(지역명)') return { tag: false, src: x, s: '네트워크', re: /네트워크\(?(?:부산|대구|광주|대전|울산|전주|전북|청주|충북|제주|강원|춘천|강릉|창원|경남|포항|경북|전남|충남|인천|경기)/ };
       return { tag: false, src: x, s: nzT(x) };
     });
     out.push({ pts, name: name || String(pts), ms });
@@ -2535,7 +2556,7 @@ const LOOSE_WORDS = ['싱크', '밤사이', '필러', '타이틀', '출연', '�
 function classifyItem(title, rules){
   const t = nzT(title), tags = headTags(title), news = tags.some(x => /(리|단독|단|단신)$/.test(x));
   for (const r of rules) for (const m of r.ms){
-    if (m.tag ? tags.some(x => m.re.test(x)) : t.includes(m.s) && !(news && LOOSE_WORDS.includes(m.s))) return { pts: r.pts, name: r.name, hit: m.src };
+    if (m.tag ? tags.some(x => m.re.test(x)) : (m.re ? m.re.test(t) : t.includes(m.s)) && !(news && LOOSE_WORDS.includes(m.s))) return { pts: r.pts, name: r.name, hit: m.src };
   }
   return null;
 }
